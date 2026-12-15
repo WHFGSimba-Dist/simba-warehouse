@@ -1,0 +1,72 @@
+/* Halaman Masuk (turunan pratinjau yang disetujui) */
+
+.lg-wrap{min-height:100vh;display:grid;grid-template-columns:55fr 45fr}
+/* hero */
+.lg-hero{position:relative;overflow:hidden;background:var(--grad-shell);color:#fff;padding:40px 48px;display:flex;flex-direction:column;gap:28px}
+.lg-blob{position:absolute;border-radius:50%;filter:blur(2px);opacity:.18}
+.lg-b1{width:420px;height:420px;background:var(--coral);top:-160px;right:-120px;animation:float 9s ease-in-out infinite}
+.lg-b2{width:300px;height:300px;background:var(--teal);bottom:-120px;left:-80px;animation:float 11s ease-in-out infinite reverse}
+@keyframes float{50%{transform:translate(12px,18px)}}
+.lg-brand{display:flex;align-items:center;gap:14px;position:relative}
+.lg-logo-chip{background:#fff;border-radius:var(--r-lg);padding:8px 14px;box-shadow:var(--shadow-2);display:flex}
+.lg-logo-chip img{height:40px;width:auto;display:block}
+.lg-brand b{display:block;font-weight:800;letter-spacing:.06em;font-size:15px}
+.lg-brand small{display:block;color:#C9CCF0;font-size:12px;font-weight:600}
+.lg-hero h1{font-weight:800;font-size:44px;line-height:52px;letter-spacing:-.75px;max-width:560px;position:relative}
+.lg-hero h1 em{font-style:normal;background:var(--grad-cta);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lg-hero p.lead{color:#D9DBF5;font-size:16px;line-height:24px;max-width:520px;position:relative}
+.lg-scene{position:relative;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:var(--r-xl);padding:14px;backdrop-filter:blur(6px)}
+.lg-scene svg{display:block;width:100%;height:auto}
+.lg-chips{display:flex;gap:10px;flex-wrap:wrap;position:relative}
+.lg-chip{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:var(--r-full);background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);font-size:13px;font-weight:700}
+.lg-chip i{width:8px;height:8px;border-radius:50%;background:var(--yellow)}
+.lg-chip:nth-child(2) i{background:var(--teal)}.lg-chip:nth-child(3) i{background:var(--coral)}
+.lg-hero footer{margin-top:auto;padding-top:14px;border-top:1px solid rgba(255,255,255,.15);font-size:12px;color:#C9CCF0;font-weight:600;position:relative}
+/* form side */
+.lg-side{display:flex;align-items:center;justify-content:center;padding:40px;background:radial-gradient(circle at 85% 10%,var(--blob-peach),transparent 40%),radial-gradient(circle at 10% 90%,var(--blob-mint),transparent 40%),var(--bg)}
+.lg-card{width:100%;max-width:460px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-2xl);box-shadow:var(--shadow-2);padding:36px 36px 24px;display:flex;flex-direction:column;gap:20px}
+.lg-eyebrow{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--portal-purple)}
+.lg-card h2{font-size:30px;line-height:38px;font-weight:800;letter-spacing:-.4px}
+.lg-card .lg-sub{color:var(--muted)}
+.lg-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:6px;border-radius:var(--r-md);background:var(--surface-2)}
+.lg-tab{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:var(--r-sm);font-weight:700;font-size:14px;color:var(--muted)}
+.lg-tab.on{background:#fff;color:var(--navy-deep);box-shadow:var(--shadow-1)}
+.lg-tab svg{width:18px;height:18px}
+.lg-gbtn{display:flex;align-items:center;justify-content:center;gap:12px;min-height:48px;border-radius:var(--r-full);border:1px solid #DADCE0;background:#fff;font-weight:600;font-size:15px;color:#1F1F1F}
+.lg-gbtn .g{width:20px;height:20px}
+.lg-hint{font-size:12px;color:var(--muted);text-align:center;margin-top:-10px}
+.lg-or{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12px;font-weight:600}
+.lg-or::before,.lg-or::after{content:"";flex:1;height:1px;background:var(--border)}
+.lg-btn2{min-height:48px;border-radius:var(--r-md);border:0;background:var(--grad-portal);color:#fff;font:inherit;font-weight:700;font-size:15px}
+.lg-note{font-size:12px;color:var(--muted);text-align:center}
+.lg-group{display:flex;flex-direction:column;align-items:center;gap:8px;padding-top:18px;border-top:1px solid var(--border)}
+.lg-group span{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.lg-group img{height:34px;width:auto;display:block}
+/* HP */
+@media (max-width:767px){
+  .lg-wrap{grid-template-columns:1fr}
+  .lg-hero{padding:24px 16px 72px;gap:14px;min-height:0}
+  .lg-hero h1{font-size:28px;line-height:34px}
+  .lg-hero p.lead,.lg-chips,.lg-hero footer{display:none}
+  .lg-scene{padding:8px}
+  .lg-logo-chip img{height:30px}
+  .lg-side{position:relative;z-index:2;padding:0 16px 24px;margin-top:-56px;background:none;align-items:flex-start}
+  .lg-card{padding:24px 18px 20px;border-radius:var(--r-xl);gap:16px}
+  .lg-card h2{font-size:24px;line-height:30px}
+  .lg-group img{height:28px}
+}
+
+.lg-wrap label{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:14px}
+.lg-wrap input{font:inherit;font-weight:500;min-height:48px;border:1px solid var(--border);border-radius:var(--r-md);padding:0 14px;background:#fff;color:var(--ink);width:100%}
+.lg-wrap input:focus{border-color:var(--portal-purple);box-shadow:0 0 0 4px rgba(91,60,196,.14);outline:none}
+.lg-tab{cursor:pointer;border:0;background:transparent;font:inherit}
+.lg-btn2{cursor:pointer;width:100%}
+.lg-btn2:disabled{opacity:.6;cursor:wait}
+.lg-err{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:var(--st-cancelled-bg);color:var(--st-cancelled-fg);font-size:13px;font-weight:700}
+.lg-err svg{width:18px;height:18px;flex:none;margin-top:1px}
+.lg-gsi{display:flex;justify-content:center;min-height:44px}
+.lg-pw{position:relative}
+.lg-pw button{position:absolute;right:6px;top:6px;width:36px;height:36px;border:0;background:transparent;border-radius:8px;cursor:pointer;color:var(--muted)}
+.lg-form{display:flex;flex-direction:column;gap:14px}
+.lg-info{display:flex;gap:10px;padding:12px 14px;border-radius:12px;background:var(--surface-2);color:var(--navy-deep);font-size:13px;font-weight:600}
+.lg-info svg{width:18px;height:18px;flex:none}

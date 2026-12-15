@@ -1,0 +1,1 @@
+export const CONFIG = { GAS_URL: 'https://script.google.com/macros/s/AKfycbxPYpn6XyC5e51EJy-I_MKaCtJfpQLhNzoF5mTuY_5uKVXJJkYDynzGHaRS3qre1UMf/exec', GOOGLE_CLIENT_ID: '', ENV: 'STAGING', VERSION: '1.0.0-rc.1' };

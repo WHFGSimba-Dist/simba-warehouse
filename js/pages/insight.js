@@ -1,0 +1,221 @@
+// Dashboard (§6), Reports & Ekspor (§21, Lampiran D), Audit Log (§22), Status Sistem (Bagian 8.4).
+import { h, fill, add, fmtDate, fmtDateTime, fmtNum, fmtDuration, debounce } from '../ui/dom.js';
+import { icon } from '../ui/icons.js';
+import { call } from '../api.js';
+import { session } from '../store.js';
+import { dataList, pager, searchBox } from '../ui/list.js';
+import { dialog, toast, busy, skeletonRows, emptyState } from '../ui/feedback.js';
+
+const head = (t, p, ...right) => h('div', { class: 'page-head' }, h('div', { class: 't' }, h('h2', null, t), p ? h('p', null, p) : null), right);
+const todayWib = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+const daysAgo = (n) => new Date(Date.now() + 7 * 3600000 - n * 86400000).toISOString().slice(0, 10);
+const failBox = (box, e) => fill(box, h('div', { class: 'card' }, emptyState({ title: 'Gagal memuat', text: e.message })));
+
+export function render(ctx) {
+  return ({ dashboard, reports, audit, 'status-sistem': systemStatus })[ctx.route.id](ctx);
+}
+
+/* ---------- komponen kecil ---------- */
+function tile(label, value, sub, href, tone) {
+  const inner = [h('span', { class: 'k' }, label), h('b', { class: 'v' }, value), sub ? h('small', null, sub) : null];
+  return href ? h('a', { class: 'tile' + (tone ? ' ' + tone : ''), href }, inner) : h('div', { class: 'tile' + (tone ? ' ' + tone : '') }, inner);
+}
+/** Batang horizontal satu warna (besaran), nilai ditulis dengan tinta teks; title = tooltip. */
+function bars(rows, unit) {
+  const max = Math.max(1, ...rows.map((r) => r.value));
+  if (!rows.length) return h('p', { class: 'muted', style: { fontSize: '13px' } }, 'Belum ada data.');
+  return h('div', { class: 'hbars', role: 'table' }, rows.map((r) => h('div', { class: 'hb', role: 'row', title: r.label + ': ' + fmtNum(r.value) + (unit ? ' ' + unit : '') },
+    h('span', { class: 'l', role: 'cell' }, r.label), h('span', { class: 'track' }, h('span', { class: 'fill', style: { width: Math.max(2, r.value / max * 100) + '%' } })), h('b', { role: 'cell' }, fmtNum(r.value)))));
+}
+const card = (title, ic, ...kids) => h('div', { class: 'card pad dcard' }, h('div', { class: 'sec-t' }, icon(ic), title), kids);
+
+/* =========================== Dashboard =========================== */
+function dashboard(ctx) {
+  let date = todayWib();
+  const box = h('div', null, h('div', { class: 'card' }, skeletonRows(6)));
+  const dateIn = h('input', { class: 'input', type: 'date', value: date, max: todayWib(), 'aria-label': 'Tanggal', onchange: (e) => { date = e.target.value || todayWib(); load(); } });
+  const stamp = h('span', { class: 'muted', style: { fontSize: '12px' } });
+  ctx.el.append(head('Dashboard', 'Ringkasan operasional gudang. Angka status = kendaraan aktif saat ini; Release, Batal, dan Barang Masuk = tanggal dipilih.', stamp, dateIn), box);
+  async function load() {
+    let d;
+    try { d = await call('dashboard.summary', { date }); } catch (e) { failBox(box, e); return; }
+    fill(stamp, 'Diperbarui ' + fmtDateTime(d.serverNow).split(', ')[1]);
+    const k = d.delivery.kpi;
+    const mon = (s) => '#/monitoring?status=' + encodeURIComponent(s);
+    fill(box,
+      d.alerts.length ? h('div', { class: 'alerts' }, d.alerts.map((a) => h('a', { class: 'alert ' + a.level, href: a.href }, icon(a.level === 'err' ? 'alert' : a.level === 'warn' ? 'alert' : 'info'), h('b', null, a.count), h('span', null, a.text)))) : h('div', { class: 'note', style: { marginBottom: '14px' } }, icon('check'), h('span', null, 'Tidak ada hal yang perlu perhatian.')),
+      h('div', { class: 'sec-t' }, icon('monitor'), 'Pengiriman'),
+      h('div', { class: 'tiles' },
+        tile('Registered', fmtNum(k.REGISTERED), null, mon('REGISTERED')), tile('Menunggu Verifikasi', fmtNum(k['WAITING VERIFICATION']), null, mon('WAITING VERIFICATION')),
+        tile('Arrived', fmtNum(k.ARRIVED), null, mon('ARRIVED')), tile('Ready PL', fmtNum(k['READY PL']), null, mon('READY PL')),
+        tile('Loading', fmtNum(k.LOADING), k.PENDING.paused ? k.PENDING.paused + ' sedang Pause' : 'aktif & Pause', mon('LOADING')),
+        tile('Loading Completed', fmtNum(k['LOADING COMPLETED']), null, mon('LOADING COMPLETED')), tile('SPB Issued', fmtNum(k['SPB ISSUED']), null, mon('SPB ISSUED')),
+        tile('Released', fmtNum(k.RELEASED), fmtDate(d.date), null, 'good'), tile('Dibatalkan', fmtNum(k.CANCELLED), fmtDate(d.date)),
+        tile('Pending', fmtNum(k.PENDING.total), k.PENDING.pending_loading + ' Pending Loading · ' + k.PENDING.paused + ' Paused', null, k.PENDING.total ? 'warn' : '')),
+      h('div', { class: 'dgrid' },
+        card('Pemuatan', 'door',
+          h('div', { class: 'minidoors' }, d.loading.doors.map((x) => h('span', { class: 'md ' + (x.status === 'AVAILABLE' ? 'free' : 'occ'), title: x.label + ': ' + (x.status === 'AVAILABLE' ? 'Kosong' : 'Terpakai') }, x.door_code.replace('DOOR_', '')))),
+          h('div', { class: 'kpis' }, h('div', null, h('b', null, d.loading.sessions.length), h('span', null, 'sedang dimuat')), h('div', null, h('b', null, d.loading.finished), h('span', null, 'selesai ' + (d.isToday ? 'hari ini' : fmtDate(d.date)))),
+            h('div', null, h('b', null, d.loading.avg_active_min === null ? '—' : fmtDuration(d.loading.avg_active_min)), h('span', null, 'rata-rata Loading'))),
+          d.loading.sessions.length ? h('div', { class: 'mlist' }, d.loading.sessions.map((s) => h('div', null, h('b', { class: 'mono' }, s.door_code.replace('DOOR_', 'P')), h('span', null, s.plate_no + ' · ' + s.checker), h('span', { class: 'st ' + (s.activity === 'PAUSED' ? 'st-PAUSED' : 'st-LOADING') }, s.activity === 'PAUSED' ? 'PAUSED ' + fmtDuration(s.pause_min) : fmtDuration(s.active_min))))) : null,
+          h('a', { href: '#/loading', class: 'more' }, 'Buka Live Gudang →')),
+        card('Checker', 'checker',
+          h('div', { class: 'kpis' }, h('div', null, h('b', null, d.checkers.on_duty), h('span', null, 'sedang bertugas')), h('div', null, h('b', null, d.checkers.free), h('span', null, 'tanpa tugas'))),
+          d.checkers.list.length ? h('div', { class: 'mlist' }, d.checkers.list.map((c) => h('div', null, h('span', null, c.name), h('span', { class: 'muted' }, c.tasks ? c.tasks + ' tugas' : 'kosong')))) : h('p', { class: 'muted', style: { fontSize: '13px' } }, 'Belum ada Checker yang login.'),
+          h('a', { href: '#/tugas-checker', class: 'more' }, 'Atur Tugas Checker →')),
+        card('Barang Masuk — ' + fmtDate(d.date), 'receive',
+          h('div', { class: 'kpis' }, h('div', null, h('b', null, d.inbound.receiving), h('span', null, 'Receiving')), h('div', null, h('b', null, d.inbound.items), h('span', null, 'item')), h('div', null, h('b', null, fmtNum(d.inbound.qty)), h('span', null, 'CTN')), h('div', null, h('b', null, d.inbound.putaway), h('span', null, 'alokasi Bin'))),
+          h('div', { class: 'chips', style: { flexWrap: 'wrap', margin: '6px 0' } }, Object.entries(d.inbound.to).map(([s, n]) => h('span', { class: 'pill' }, (s === 'NO TO REQUIRED' ? 'No TO Required' : s.charAt(0) + s.slice(1).toLowerCase()) + ' ' + n))),
+          h('div', { class: 'sub' }, 'Jumlah per Shift (CTN)'), bars(d.inbound.shifts.map((s) => ({ label: s.shift, value: s.qty })), 'CTN'),
+          h('div', { class: 'sub' }, 'Distribusi Bin teratas (CTN)'), bars(d.inbound.bins.map((b) => ({ label: b.bin, value: b.qty })), 'CTN')),
+        card('Bongkaran', 'inapan',
+          h('div', { class: 'kpis' }, h('div', null, h('b', null, d.unloading.travel), h('span', null, 'dalam perjalanan')), h('div', null, h('b', null, d.unloading.site), h('span', null, 'tujuan tiba ' + (d.isToday ? 'hari ini' : fmtDate(d.date)))),
+            h('div', null, h('b', null, d.unloading.waiting_unload), h('span', null, 'tujuan menunggu bongkar')), h('div', null, h('b', null, d.unloading.avg_inap_days === null ? '—' : d.unloading.avg_inap_days), h('span', null, 'rata-rata hari inap'))),
+          h('div', { class: 'sub' }, 'Ekspedisi (kendaraan belum selesai)'), bars(d.unloading.expeditions.map((x) => ({ label: x.name, value: x.count })), 'kendaraan'),
+          h('div', { class: 'sub' }, 'Tujuan belum selesai bongkar'), bars(d.unloading.destinations.map((x) => ({ label: x.name, value: x.count })), 'tujuan'),
+          h('a', { href: '#/inapan', class: 'more' }, 'Buka Inapan / Bongkaran →')),
+        card('Kontainer', 'ship',
+          h('div', { class: 'kpis' }, h('div', null, h('b', null, d.container.ft20), h('span', null, '20 FT aktif')), h('div', null, h('b', null, d.container.ft40), h('span', null, '40 FT aktif'))),
+          h('div', { class: 'sub' }, 'Kontainer per tahap'), bars(Object.entries(d.container.stages).map(([s, n]) => ({ label: s.charAt(0) + s.slice(1).toLowerCase(), value: n })), 'kontainer'),
+          h('a', { href: '#/inapan/container', class: 'more' }, 'Buka Container Monitoring →'))));
+  }
+  load();
+  const t = setInterval(() => { if (document.visibilityState === 'visible' && date === todayWib()) load(); }, Number((session.boot().settings || {}).refresh_visible_sec || 60) * 1000);
+  return () => clearInterval(t);
+}
+
+/* =========================== Reports =========================== */
+const fmtCell = (c, v) => {
+  if (v === null || v === undefined || v === '') return '';
+  if (c.type === 'dt') return fmtDateTime(v);
+  if (c.type === 'date') return fmtDate(v);
+  return v;
+};
+function loadScript(src, globalName) {
+  if (window[globalName]) return Promise.resolve(window[globalName]);
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = () => res(window[globalName]); s.onerror = () => rej(new Error('Gagal memuat penulis Excel.')); add(document.head, s); });
+}
+function download(blob, name) { const a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 200); }
+const csvEsc = (v) => { const s = String(v === null || v === undefined ? '' : v); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+
+function reports(ctx) {
+  const st = { report: '', from: daysAgo(6), to: todayWib(), data: null };
+  const pick = h('div', { class: 'rpick' }), out = h('div');
+  const from = h('input', { class: 'input', type: 'date', value: st.from, 'aria-label': 'Dari tanggal', onchange: (e) => { st.from = e.target.value; } });
+  const to = h('input', { class: 'input', type: 'date', value: st.to, 'aria-label': 'Sampai tanggal', onchange: (e) => { st.to = e.target.value; } });
+  const show = h('button', { class: 'btn btn-primary', type: 'button' }, icon('search'), 'Tampilkan');
+  const maxDays = Number((session.boot().settings || {}).export_max_days || 92);
+  ctx.el.append(head('Reports & Ekspor', 'Pilih laporan dan rentang tanggal (maksimal ' + maxDays + ' hari). Unduh sebagai Excel, CSV, atau cetak.'),
+    h('div', { class: 'card pad', style: { marginBottom: '14px' } }, h('div', { class: 'sec-t' }, icon('chart'), '1. Pilih Laporan'), pick,
+      h('div', { class: 'sec-t', style: { marginTop: '14px' } }, icon('plan'), '2. Rentang Tanggal'), h('div', { class: 'toolbar', style: { marginBottom: 0 } }, h('div', { class: 'drange' }, from, h('span', null, '–'), to), show)), out);
+  call('report.list', {}).then((list) => {
+    fill(pick, list.map((r) => h('button', { type: 'button', class: 'rbtn', dataset: { k: r.key }, onclick: (e) => { st.report = r.key; pick.querySelectorAll('.rbtn').forEach((b) => b.classList.toggle('on', b === e.currentTarget)); } }, r.label)));
+  }).catch((e) => failBox(pick, e));
+  show.addEventListener('click', () => busy(show, async () => {
+    if (!st.report) { toast('Pilih laporan terlebih dahulu.', 'warn'); return; }
+    fill(out, h('div', { class: 'card' }, skeletonRows(6)));
+    try { st.data = await call('report.data', { report: st.report, dateFrom: st.from, dateTo: st.to }); } catch (e) { failBox(out, e); return; }
+    draw();
+  }));
+  function draw() {
+    const d = st.data, total = d.sheets.reduce((s, x) => s + x.rows.length, 0);
+    const PREVIEW = 200;
+    fill(out, h('div', { class: 'card pad printable' },
+      h('div', { class: 'rhead' }, h('div', null, h('h3', null, d.title), h('p', { class: 'muted' }, fmtDate(d.dateFrom) + ' – ' + fmtDate(d.dateTo) + ' · ' + fmtNum(total) + ' baris · dibuat ' + fmtDateTime(d.generatedAt))),
+        h('div', { class: 'actbar noprint' },
+          h('button', { class: 'btn btn-primary', type: 'button', disabled: !total || null, onclick: (e) => busy(e.currentTarget, () => xlsx()) }, icon('download'), 'Excel'),
+          h('button', { class: 'btn btn-outline', type: 'button', disabled: !total || null, onclick: (e) => busy(e.currentTarget, () => csv()) }, icon('download'), 'CSV'),
+          h('button', { class: 'btn btn-outline', type: 'button', disabled: !total || null, onclick: () => { log('PRINT'); window.print(); } }, icon('spb'), 'Cetak'))),
+      d.sheets.map((s) => [d.sheets.length > 1 ? h('h4', { class: 'sheet-t' }, s.name + ' (' + fmtNum(s.rows.length) + ' baris)') : null,
+        s.rows.length ? h('div', { class: 'tscroll' }, h('table', { class: 'rtable' }, h('thead', null, h('tr', null, s.columns.map((c) => h('th', { class: c.type === 'num' ? 'n' : null }, c.label)))),
+          h('tbody', null, s.rows.slice(0, PREVIEW).map((r) => h('tr', null, s.columns.map((c) => h('td', { class: c.type === 'num' ? 'n' : null }, String(fmtCell(c, r[c.key])))))))))
+          : emptyState({ title: 'Tidak ada data', text: 'Coba rentang tanggal lain.' }),
+        s.rows.length > PREVIEW ? h('p', { class: 'muted noprint', style: { fontSize: '12px', marginTop: '6px' } }, 'Pratinjau ' + PREVIEW + ' baris pertama. File unduhan berisi semua ' + fmtNum(s.rows.length) + ' baris.') : null])));
+  }
+  const fname = (ext, sheet) => 'SIMBA_' + st.data.title.replace(/[^A-Za-z0-9]+/g, '_') + (sheet ? '_' + sheet.replace(/[^A-Za-z0-9]+/g, '_') : '') + '_' + st.data.dateFrom + '_sd_' + st.data.dateTo + '.' + ext;
+  const log = (fmt) => call('report.data', { report: st.report, dateFrom: st.data.dateFrom, dateTo: st.data.dateTo, format: fmt }).catch(() => {});
+  async function xlsx() {
+    const write = await loadScript('js/vendor/write-excel-file.min.js', 'writeXlsxFile');
+    const sheets = st.data.sheets.map((s) => ({ sheet: s.name.slice(0, 31), data: [s.columns.map((c) => ({ value: c.label, fontWeight: 'bold' }))].concat(s.rows.map((r) => s.columns.map((c) => {
+      const v = r[c.key];
+      if (c.type === 'num') return v === null || v === undefined || v === '' ? null : { type: Number, value: Number(v) };
+      return { type: String, value: String(fmtCell(c, v)) };
+    }))) }));
+    await write(sheets).toFile(fname('xlsx'));
+    log('XLSX'); toast('File Excel diunduh.');
+  }
+  function csv() {
+    st.data.sheets.forEach((s) => {
+      const lines = [s.columns.map((c) => csvEsc(c.label)).join(',')].concat(s.rows.map((r) => s.columns.map((c) => csvEsc(c.type === 'num' ? r[c.key] : fmtCell(c, r[c.key]))).join(',')));
+      download(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), fname('csv', st.data.sheets.length > 1 ? s.name : ''));
+    });
+    log('CSV'); toast('File CSV diunduh.');
+  }
+}
+
+/* =========================== Audit Log =========================== */
+function audit(ctx) {
+  const st = { from: daysAgo(1), to: todayWib(), module: '', q: '', page: 1 };
+  const box = h('div'), pg = h('div');
+  const mod = h('select', { class: 'select', 'aria-label': 'Module', onchange: (e) => { st.module = e.target.value; st.page = 1; load(); } }, h('option', { value: '' }, 'Semua Module'));
+  const from = h('input', { class: 'input', type: 'date', value: st.from, 'aria-label': 'Dari tanggal', onchange: (e) => { st.from = e.target.value; st.page = 1; load(); } });
+  const to = h('input', { class: 'input', type: 'date', value: st.to, 'aria-label': 'Sampai tanggal', onchange: (e) => { st.to = e.target.value; st.page = 1; load(); } });
+  ctx.el.append(head('Audit Log', 'Jejak perubahan data penting. Hanya dapat dibaca; tidak bisa diubah dari aplikasi.'),
+    h('div', { class: 'toolbar' }, searchBox('Cari ID transaksi, tindakan, pengguna, alasan…', debounce((v) => { st.q = v; st.page = 1; load(); }, 350)), mod, h('div', { class: 'drange' }, from, h('span', null, '–'), to)), box, pg);
+  const show = (a) => dialog({ title: a.action, wide: true, body: h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
+    h('dl', { class: 'kv' }, [['Waktu', fmtDateTime(a.created_at)], ['Pengguna', a.user_name + ' (' + a.role + ')'], ['Module', a.module], ['ID Transaksi', a.txn_id], ['Alasan', a.reason || '—']].map(([k, v]) => [h('dt', null, k), h('dd', null, v)])),
+    h('div', { class: 'sub' }, 'Nilai Sebelumnya'), h('pre', { class: 'json' }, JSON.stringify(a.old_value, null, 2) || '—'),
+    h('div', { class: 'sub' }, 'Nilai Baru'), h('pre', { class: 'json' }, JSON.stringify(a.new_value, null, 2) || '—'),
+    a.metadata ? [h('div', { class: 'sub' }, 'Metadata'), h('pre', { class: 'json' }, JSON.stringify(a.metadata, null, 2))] : null), actions: [{ label: 'Tutup', kind: 'btn-primary' }] });
+  async function load() {
+    if (!box.firstChild) fill(box, h('div', { class: 'card' }, skeletonRows(6)));
+    let d;
+    try { d = await call('audit.list', { dateFrom: st.from, dateTo: st.to, module: st.module, q: st.q, page: st.page, pageSize: 50 }); } catch (e) { failBox(box, e); return; }
+    const cur = mod.value;
+    fill(mod, h('option', { value: '' }, 'Semua Module'), d.modules.map((m) => h('option', { value: m, selected: m === cur || null }, m)));
+    fill(box, dataList({
+      rows: d.rows,
+      columns: [
+        { label: 'Waktu', render: (a) => h('span', { class: 'mono nowrap' }, fmtDateTime(a.created_at)) },
+        { label: 'Pengguna', render: (a) => h('div', null, a.user_name, h('div', { class: 'muted', style: { fontSize: '12px' } }, a.role)) },
+        { label: 'Module', key: 'module' },
+        { label: 'Tindakan', render: (a) => h('b', { class: 'mono', style: { fontSize: '12px' } }, a.action) },
+        { label: 'ID Transaksi', render: (a) => h('span', { class: 'mono nowrap', style: { fontSize: '12px' } }, a.txn_id) },
+        { label: 'Alasan', render: (a) => a.reason || h('span', { class: 'muted' }, '—') }
+      ],
+      card: (a) => ({ title: a.action, lines: [fmtDateTime(a.created_at) + ' · ' + a.user_name, a.module + ' · ' + a.txn_id, a.reason] }),
+      actions: (a) => [h('button', { class: 'btn btn-outline', type: 'button', onclick: () => show(a) }, 'Rincian')],
+      empty: emptyState({ title: 'Tidak ada catatan', text: 'Coba rentang tanggal atau kata kunci lain.' })
+    }));
+    fill(pg, d.total > d.pageSize ? pager(d, (p) => { st.page = p; load(); }) : null);
+  }
+  load();
+}
+
+/* =========================== Status Sistem (ADMIN) =========================== */
+const JOBS = { journal: 'Pemulihan Jurnal', archive: 'Arsip Malam', backup: 'Backup', capacity: 'Pemantauan Kapasitas' };
+function systemStatus(ctx) {
+  const box = h('div', null, h('div', { class: 'card' }, skeletonRows(6)));
+  ctx.el.append(head('Status Sistem', 'Kapasitas file, job malam (01.00 WIB), jurnal tertunda, sinkron Form, dan error 24 jam terakhir.'), box);
+  async function load() {
+    let s;
+    try { s = await call('system.status', {}); } catch (e) { failBox(box, e); return; }
+    const run = (job) => async (e) => busy(e.currentTarget, async () => {
+      try { const r = await call('system.runJob', { job }, { write: true }); toast(JOBS[job] + ': ' + (r.status === 'OK' ? 'selesai' : r.status)); load(); } catch (er) { toast(er.message, 'err'); }
+    });
+    fill(box,
+      h('div', { class: 'tiles' },
+        tile('Penyimpanan Drive', s.drive.percent === null ? '—' : s.drive.percent + '%', 'dibagi dengan Gmail, Foto, dan TWMS', null, s.drive.percent >= s.warnPercent ? 'warn' : ''),
+        tile('Jurnal Tertunda', s.journalPending, s.journalPending ? 'dipulihkan otomatis' : 'aman', null, s.journalPending ? 'warn' : 'good'),
+        tile('Error 24 Jam', s.errors24h, null, null, s.errors24h ? 'warn' : 'good'),
+        tile('Sinkron Form', s.formSync.source, s.formSync.lastSync ? 'terakhir ' + fmtDateTime(s.formSync.lastSync) : 'belum pernah', '#/registrasi', s.formSync.errors ? 'warn' : '')),
+      h('div', { class: 'dgrid' },
+        card('Kapasitas File (batas 10 juta sel)', 'database', bars(s.files.map((f) => ({ label: f.file, value: f.percent }))), h('p', { class: 'muted', style: { fontSize: '12px', marginTop: '8px' } }, 'Angka dalam persen. Peringatan pada ' + s.warnPercent + '%.'),
+          s.files.filter((f) => f.warn).map((f) => h('div', { class: 'note warn' }, icon('alert'), h('span', null, f.file + ' sudah ' + f.percent + '%. Jalankan Arsip atau rencanakan migrasi.')))),
+        card('Job Malam', 'history', h('div', { class: 'mlist' }, Object.keys(JOBS).map((j) => { const x = s.jobs[j]; return h('div', null, h('span', null, JOBS[j]), x ? h('span', { class: 'st ' + (x.status === 'OK' ? 'st-DONE' : x.status === 'ERROR' ? 'st-CANCELLED' : 'st-WAITING') }, x.status + ' · ' + fmtDateTime(x.finished_at)) : h('span', { class: 'muted' }, 'belum pernah'), j !== 'journal' ? h('button', { class: 'btn btn-ghost', type: 'button', onclick: run(j) }, 'Jalankan') : null); })),
+          s.archives.length ? h('p', { class: 'muted', style: { fontSize: '12px' } }, 'File arsip: ' + s.archives.join(', ')) : null),
+        card('Error Terakhir', 'alert', s.lastErrors.length ? h('div', { class: 'mlist' }, s.lastErrors.map((x) => h('div', null, h('span', { class: 'mono', style: { fontSize: '12px' } }, fmtDateTime(x.at)), h('span', null, x.message), h('span', { class: 'muted mono', style: { fontSize: '11px' } }, x.id)))) : h('p', { class: 'muted' }, 'Tidak ada error dalam 24 jam.'))),
+      h('p', { class: 'muted', style: { fontSize: '12px', marginTop: '10px' } }, 'Lingkungan ' + s.env + ' · versi ' + s.version + ' · ' + fmtDateTime(s.serverNow)));
+  }
+  load();
+}
