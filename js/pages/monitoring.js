@@ -1,48 +1,174 @@
-// Delivery Monitoring: papan kendaraan (chip status + jumlah) dan detail kendaraan dengan aksi sesuai status
+// Delivery Monitoring v2: tabel kendaraan (filter & urutan di server, 50 baris/halaman), aksi langsung per baris, aksi massal; detail kendaraan dengan aksi sesuai status
 import { h, fill, add, debounce, fmtDateTime, fmtNum, fmtDuration } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { call } from '../api.js';
 import { swr, session } from '../store.js';
-import { searchBox } from '../ui/list.js';
-import { skeletonRows, emptyState } from '../ui/feedback.js';
-import { vehicleCard, statusPill, flagPill, timeline, actionsFor, FLOW } from '../ops.js';
+import { searchBox, pager } from '../ui/list.js';
+import { skeletonRows, emptyState, dialog, toast } from '../ui/feedback.js';
+import { statusPill, flagPill, timeline, actionsFor } from '../ops.js';
 
-const CHIPS = [['', 'Semua'], ['REGISTERED', 'Registered'], ['WAITING VERIFICATION', 'Waiting'], ['ARRIVED', 'Arrived'], ['READY PL', 'Ready PL'], ['LOADING', 'Loading'], ['LOADING COMPLETED', 'Completed'], ['SPB ISSUED', 'SPB Issued'], ['RELEASED', 'Released'], ['CANCELLED', 'Dibatalkan']];
-const FLAGS = [['PENDING', 'Pending'], ['PAUSED', 'Paused'], ['MULTI-DROP', 'Multi-Drop'], ['NEEDS_REVIEW', 'Perlu Dicek']];
+// Label tab & status Bahasa Indonesia (keputusan pengguna 16 Des 2026). Kode status di database/API tetap.
+export const ID_LBL = { REGISTERED: 'Terdaftar', 'WAITING VERIFICATION': 'Menunggu Verifikasi', ARRIVED: 'Sudah Tiba', 'READY PL': 'Ready PL', LOADING: 'Loading', 'LOADING COMPLETED': 'Loading Selesai', 'SPB ISSUED': 'SPB Terbit', RELEASED: 'Released', CANCELLED: 'Dibatalkan' };
+const TABS = [['', 'Semua'], ['REGISTERED'], ['WAITING VERIFICATION'], ['ARRIVED'], ['READY PL'], ['LOADING'], ['LOADING COMPLETED'], ['SPB ISSUED'], ['RELEASED'], ['flag:PENDING', 'Pending Loading'], ['CANCELLED']];
+const FLAGS = [['PAUSED', 'Pause'], ['MULTI-DROP', 'Multi-Drop'], ['NEEDS_REVIEW', 'Perlu Dicek']];
+const SORTS = [['status', 'Urut status (alur kerja)'], ['reg_desc', 'Registrasi Form terbaru'], ['reg_asc', 'Registrasi Form terlama'], ['plate', 'No. Polisi A–Z'], ['expedition', 'Ekspedisi A–Z'], ['volume', 'Volume terbesar']];
+const BULK = { verifyArrival: { status: 'WAITING VERIFICATION', label: 'Konfirmasi Tiba', perm: 'delivery.verify', to: 'Sudah Tiba' }, readyPl: { status: 'ARRIVED', label: 'Tandai Ready PL', perm: 'delivery.readyPl', to: 'Ready PL' } };
+const PAGE = 50;
+const todayWib = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+const stPill = (s) => { const p = statusPill(s); p.textContent = ID_LBL[s] || s; p.title = s; return p; };
+// Waktu ringkas WIB untuk tabel: 16/12 06.24 (tahun ditampilkan bila bukan tahun ini)
+const tm = (iso) => {
+  if (!iso) return '—';
+  const d = new Date(new Date(iso).getTime() + 7 * 3600000), y = d.getUTCFullYear(), p2 = (n) => String(n).padStart(2, '0');
+  return d.getUTCDate() + '/' + (d.getUTCMonth() + 1) + (y !== new Date(Date.now() + 7 * 3600000).getUTCFullYear() ? '/' + String(y).slice(2) : '') + ' ' + p2(d.getUTCHours()) + '.' + p2(d.getUTCMinutes());
+};
 
 export function render(ctx) {
   if (ctx.params.id) return detail(ctx);
-  const st = { status: ctx.query.status || '', flag: '', q: '' };
-  const chipsEl = h('div', { class: 'chips' });
+  const st = { status: ctx.query.status || '', flag: '', q: '', dateMode: 'aktif', from: todayWib(), to: todayWib(), expedition: '', destination: '', sort: 'status', page: 1 };
+  const sel = new Map(); // id → kendaraan terpilih (aksi massal)
+  const canBulk = Object.values(BULK).some((b) => session.can(b.perm));
+  const tabsEl = h('div', { class: 'mtabs', role: 'tablist' });
   const flagsEl = h('div', { class: 'chips' });
-  const grid = h('div');
+  const tableBox = h('div', { class: 'card dlist mtable' }, skeletonRows(8));
+  const bulkBar = h('div', { class: 'bulkbar', hidden: true });
   const updated = h('span', { class: 'muted', style: { fontSize: '12px' } });
+  const periodTxt = h('b');
+  const totalTxt = h('span', { class: 'pill info' });
+  const expSel = h('select', { class: 'select', 'aria-label': 'Ekspedisi', onchange: (e) => { st.expedition = e.target.value; reload(); } });
+  const destSel = h('select', { class: 'select', 'aria-label': 'Tujuan', onchange: (e) => { st.destination = e.target.value; reload(); } });
+  const sortSel = h('select', { class: 'select', 'aria-label': 'Urutan', onchange: (e) => { st.sort = e.target.value; reload(); } }, SORTS.map(([k, l]) => h('option', { value: k }, l)));
+  const fromIn = h('input', { class: 'input', type: 'date', value: st.from, max: todayWib(), 'aria-label': 'Dari tanggal', onchange: (e) => { st.from = e.target.value; reload(); } });
+  const toIn = h('input', { class: 'input', type: 'date', value: st.to, max: todayWib(), 'aria-label': 'Sampai tanggal', onchange: (e) => { st.to = e.target.value; reload(); } });
+  const rangeBox = h('span', { class: 'rng', hidden: true }, fromIn, h('span', { class: 'muted' }, '–'), toIn);
+  const modeBtns = [['aktif', 'Aktif'], ['hari', 'Hari Ini'], ['rentang', 'Rentang Tanggal']].map(([k, l]) => h('button', { class: 'chip-f', type: 'button', onclick: () => { st.dateMode = k; rangeBox.hidden = k !== 'rentang'; reload(); } }, l));
   ctx.el.append(
-    h('div', { class: 'page-head' }, h('div', { class: 't' }, h('h2', null, 'Delivery Monitoring'), h('p', null, 'Kendaraan aktif dari registrasi sampai Truck Release. Ketuk kartu untuk detail dan tindakan.')), updated),
-    h('div', { class: 'toolbar' }, searchBox('Cari No. Polisi, Arrival ID, ekspedisi, tujuan', debounce((v) => { st.q = v; draw(); }, 250))),
-    h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '14px' } }, chipsEl, flagsEl), grid);
+    h('div', { class: 'page-head' }, h('div', { class: 't' }, h('h2', null, 'Delivery Monitoring'), h('p', null, 'Tabel kendaraan dari registrasi Form sampai Truck Release. Aksi sederhana langsung dari baris; centang beberapa baris untuk aksi massal.')), updated),
+    h('div', { class: 'card pad mfilter' },
+      h('div', { class: 'r1' }, icon('calendar'), h('span', { class: 'lbl' }, 'Filter Tanggal:'), modeBtns, rangeBox, h('span', { class: 'sp' }), h('span', { class: 'muted', style: { fontSize: '12px' } }, 'Periode: ', periodTxt), totalTxt),
+      h('div', { class: 'r2' }, searchBox('Cari No. Polisi, driver, ekspedisi, Arrival ID, SPB…', debounce((v) => { st.q = v; reload(); }, 300)), expSel, destSel, sortSel)),
+    tabsEl, h('div', { style: { margin: '-4px 0 12px' } }, flagsEl), bulkBar, tableBox);
   let data = null;
-  function draw() {
+
+  function args() {
+    const a = { q: st.q, expedition: st.expedition, destination: st.destination, sort: st.sort, page: st.page, pageSize: PAGE };
+    if (st.status.startsWith('flag:')) a.flags = [st.status.slice(5)]; else if (st.status) a.statuses = [st.status];
+    if (st.flag) a.flags = (a.flags || []).concat(st.flag);
+    if (st.dateMode === 'hari') { a.dateFrom = todayWib(); a.dateTo = todayWib(); }
+    if (st.dateMode === 'rentang') { a.dateFrom = st.from; a.dateTo = st.to < st.from ? st.from : st.to; }
+    return a;
+  }
+  function drawFilters() {
+    modeBtns.forEach((b, i) => b.classList.toggle('on', ['aktif', 'hari', 'rentang'][i] === st.dateMode));
+    fill(periodTxt, st.dateMode === 'aktif' ? 'Kendaraan aktif + Release/Batal hari ini (WIB)' : st.dateMode === 'hari' ? 'Registrasi hari ini (WIB)' : 'Registrasi ' + st.from + ' s/d ' + st.to + ' (WIB)');
     if (!data) return;
     const c = data.counts;
-    fill(chipsEl, CHIPS.map(([k, l]) => h('button', { class: 'chip-f' + (st.status === k ? ' on' : ''), type: 'button', onclick: () => { st.status = k; draw(); } }, l + ' ' + (k ? c[k] || 0 : c.ALL))));
-    fill(flagsEl, FLAGS.map(([k, l]) => h('button', { class: 'chip-f' + (st.flag === k ? ' on' : ''), type: 'button', onclick: () => { st.flag = st.flag === k ? '' : k; draw(); } }, l + ' ' + (c[k] || 0))));
-    const q = st.q.trim().toUpperCase();
-    const rows = data.rows.filter((v) => (!st.status || v.status === st.status) && (!st.flag || v.flags.includes(st.flag)) &&
-      (!q || [v.id, v.plate_no, v.expedition_name, v.destination_text, v.driver_name, v.container_no].some((x) => String(x || '').toUpperCase().includes(q))));
-    if (!rows.length) { fill(grid, h('div', { class: 'card' }, emptyState({ title: 'Tidak ada kendaraan', text: st.status || st.flag || q ? 'Coba ubah Filter atau kata kunci.' : 'Kendaraan dari Google Form akan muncul di sini.' }))); return; }
-    fill(grid, h('div', { class: 'vgrid' }, rows.map((v) => vehicleCard(v, () => { location.hash = '#/monitoring/' + v.id; }))));
+    fill(totalTxt, 'Total filter: ' + fmtNum(c.ALL) + ' unit');
+    fill(tabsEl, TABS.map(([k, l]) => {
+      const n = !k ? c.ALL : k.startsWith('flag:') ? c[k.slice(5)] || 0 : c[k] || 0;
+      return h('button', { class: 'mtab' + (st.status === k ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': String(st.status === k), onclick: () => { st.status = k; reload(); } }, l || ID_LBL[k], h('span', { class: 'n' }, fmtNum(n)));
+    }));
+    fill(flagsEl, FLAGS.map(([k, l]) => h('button', { class: 'chip-f sm' + (st.flag === k ? ' on' : ''), type: 'button', onclick: () => { st.flag = st.flag === k ? '' : k; reload(); } }, l + ' ' + (c[k] || 0))));
+    const opt = (v, l, cur) => h('option', { value: v, selected: v === cur }, l);
+    fill(expSel, opt('', 'Semua Ekspedisi', st.expedition), (data.expeditions || []).map((x) => opt(x, x, st.expedition)));
+    fill(destSel, opt('', 'Semua Tujuan', st.destination), (data.destinations || []).map((x) => opt(x, x, st.destination)));
   }
+  function drawBulk() {
+    bulkBar.hidden = !sel.size;
+    if (!sel.size) return;
+    const btns = Object.entries(BULK).filter(([, b]) => session.can(b.perm)).map(([op, b]) => {
+      const n = [...sel.values()].filter((v) => v.status === b.status && !(op === 'readyPl' && v.pending)).length;
+      return h('button', { class: 'btn ' + (n ? 'btn-primary' : 'btn-outline'), type: 'button', disabled: !n, title: n ? '' : 'Tidak ada kendaraan terpilih berstatus ' + ID_LBL[b.status], onclick: () => bulk(op) }, icon('check'), b.label + ' (' + n + ')');
+    });
+    fill(bulkBar, h('b', null, sel.size + ' kendaraan dipilih'), h('span', { class: 'sp' }), btns, h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => { sel.clear(); drawTable(); } }, 'Batal pilih'));
+  }
+  function bulk(op) {
+    const b = BULK[op], all = [...sel.values()];
+    const items = all.filter((v) => v.status === b.status && !(op === 'readyPl' && v.pending));
+    const skip = all.length - items.length;
+    const chk = h('input', { type: 'checkbox' });
+    const body = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
+      h('p', null, h('b', null, items.length + ' kendaraan'), ' berstatus ', h('b', null, ID_LBL[b.status]), ' akan menjadi ', h('b', null, b.to), '. Setiap kendaraan divalidasi satu per satu dengan aturan yang sama seperti aksi tunggal.'),
+      skip ? h('div', { class: 'note warn' }, icon('alert'), h('span', null, skip + ' kendaraan terpilih lainnya dilewati karena statusnya berbeda' + (op === 'readyPl' ? ' atau masih Pending' : '') + '.')) : null,
+      h('div', { class: 'bulklist' }, items.map((v) => h('span', { class: 'plate' }, v.plate_no))),
+      op === 'verifyArrival' ? h('p', { class: 'muted', style: { fontSize: '13px' } }, 'Waktu kedatangan dicatat sekarang. Untuk waktu lain atau koreksi No. Polisi/driver, gunakan Konfirmasi Tiba per kendaraan.') : h('label', { class: 'check' }, chk, h('span', null, 'SAP Picking List sudah tersedia untuk semua kendaraan di atas')));
+    dialog({ title: b.label + ' — ' + items.length + ' kendaraan', body, actions: [{ label: 'Batal' }, { label: 'Proses ' + items.length + ' kendaraan', kind: 'btn-primary', onClick: async () => {
+      if (op === 'readyPl' && !chk.checked) { toast('Centang konfirmasi SAP Picking List.', 'warn'); return false; }
+      let r;
+      try { r = await call('delivery.bulk', { op, items: items.map((v) => ({ id: v.id, version: v.version })), plConfirmed: op === 'readyPl' ? true : undefined }, { write: true }); }
+      catch (e) { toast(e.message, 'err'); return false; }
+      sel.clear(); reload();
+      dialog({ title: 'Hasil ' + b.label, body: h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
+        h('div', { class: 'note' }, icon('check'), h('span', null, r.ok.length + ' berhasil · ' + r.failed.length + ' gagal')),
+        r.failed.length ? h('table', { class: 'dtable' }, h('thead', null, h('tr', null, h('th', null, 'No. Polisi'), h('th', null, 'Alasan gagal'))), h('tbody', null, r.failed.map((f) => h('tr', null, h('td', { class: 'plate' }, f.plate_no), h('td', null, f.reason))))) : null),
+        actions: [{ label: 'Tutup', kind: 'btn-primary' }] });
+    } }] });
+  }
+  // Menu aksi lain: popover posisi tetap di body agar tidak terpotong area gulir tabel
+  function moreMenu(v, acts) {
+    const items = [...acts.main.slice(1), ...acts.more];
+    const btn = h('button', { class: 'iconbtn sm', type: 'button', 'aria-label': 'Aksi lain untuk ' + v.plate_no, 'aria-haspopup': 'menu' }, icon('more'));
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const was = document.querySelector('.rowmenu');
+      if (was) { was.remove(); if (was.dataset.for === v.id) return; }
+      const menu = h('div', { class: 'rowmenu', role: 'menu', dataset: { for: v.id } }, items, h('a', { class: 'btn btn-ghost', href: '#/monitoring/' + v.id }, icon('eye'), 'Detail'));
+      menu.addEventListener('click', (ev) => { ev.stopPropagation(); if (ev.target.closest('button,a')) setTimeout(() => menu.remove(), 0); });
+      document.body.append(menu);
+      const r = btn.getBoundingClientRect(), mh = menu.offsetHeight;
+      menu.style.left = Math.max(8, r.right - menu.offsetWidth) + 'px';
+      menu.style.top = (r.bottom + 6 + mh > innerHeight ? Math.max(8, r.top - mh - 6) : r.bottom + 6) + 'px';
+    });
+    return h('span', { class: 'rowmore' }, btn);
+  }
+  function drawTable() {
+    if (!data) return;
+    drawBulk();
+    if (!data.rows.length) { fill(tableBox, emptyState({ title: 'Tidak ada kendaraan', text: st.q || st.status || st.flag || st.expedition || st.destination ? 'Coba ubah filter atau kata kunci.' : 'Kendaraan dari Google Form akan muncul di sini.', ill: 'truk' })); return; }
+    const allChk = h('input', { type: 'checkbox', 'aria-label': 'Pilih semua di halaman ini', checked: data.rows.every((v) => sel.has(v.id)), onchange: (e) => { data.rows.forEach((v) => (e.target.checked ? sel.set(v.id, v) : sel.delete(v.id))); drawTable(); } });
+    const rowChk = (v) => h('input', { type: 'checkbox', 'aria-label': 'Pilih ' + v.plate_no, checked: sel.has(v.id), onchange: (e) => { e.target.checked ? sel.set(v.id, v) : sel.delete(v.id); drawBulk(); allChk.checked = data.rows.every((x) => sel.has(x.id)); } });
+    const reload1 = () => reload();
+    const cellsOf = (v) => {
+      const acts = actionsFor(v, reload1);
+      const dests = String(v.destination_text || '—').split(/\s*\+\s*/);
+      const plate = h('div', { class: 'c-plate' }, h('a', { class: 'plate', href: '#/monitoring/' + v.id }, v.plate_no), h('small', { class: 'mono muted' }, v.id), h('small', null, v.vehicle_type || '—'));
+      const exp = h('div', { class: 'c-exp' }, h('b', null, v.expedition_name || '—'), h('small', null, v.driver_name || ''), v.driver_phone ? h('small', { class: 'mono muted' }, v.driver_phone) : null);
+      const dest = h('div', { class: 'c-dest' }, dests.length > 1 ? [h('span', { class: 'st st-MULTI' }, 'Multi-Drop'), h('ol', null, dests.map((d) => h('li', null, d)))] : h('span', null, icon('inapan'), dests[0]));
+      const vol = h('div', { class: 'c-vol' }, v.volume_actual_m3 !== null && v.volume_actual_m3 !== undefined ? h('b', null, fmtNum(v.volume_actual_m3) + ' m³') : h('span', { class: 'muted' }, '—'), v.flags.includes('NEEDS_REVIEW') ? h('span', { class: 'st st-REVIEW' }, 'Perlu Dicek') : null);
+      const time = h('div', { class: 'c-time' }, h('small', null, 'Reg: ', h('span', { class: 'mono' }, tm(v.registered_at))), v.arrived_at ? h('small', null, 'Tiba: ', h('span', { class: 'mono' }, tm(v.arrived_at))) : null, v.loading_finished_at ? h('small', null, 'Selesai: ', h('span', { class: 'mono' }, tm(v.loading_finished_at))) : null);
+      const chk = h('div', { class: 'c-chk' }, v.checker_name ? h('b', null, v.checker_name) : h('span', { class: 'muted' }, '—'), v.door_code ? h('small', null, v.door_code.replace('DOOR_', 'Pintu ')) : null, v.spb_number ? h('small', { class: 'mono' }, 'SPB ' + v.spb_number) : null);
+      const stat = h('div', { class: 'c-st' }, stPill(v.status), v.pending ? h('span', { class: 'st st-PENDING', title: v.pending.reason }, 'Pending') : null, v.loading_activity === 'PAUSED' ? flagPill('PAUSED') : null);
+      const act = h('div', { class: 'c-act' }, acts.main[0] || h('a', { class: 'btn btn-outline', href: '#/monitoring/' + v.id }, 'Detail'), moreMenu(v, acts));
+      return [plate, exp, dest, vol, time, chk, stat, act];
+    };
+    const rows = data.rows.map((v) => ({ v, cells: cellsOf(v) }));
+    const cardRows = data.rows.map((v) => ({ v, cells: cellsOf(v) })); // simpul DOM terpisah untuk tampilan HP
+    const head = ['No. Polisi & Unit', 'Ekspedisi & Driver', 'Tujuan', 'Volume (m³)', 'Waktu', 'Checker / Shipment', 'Status', 'Aksi'];
+    fill(tableBox,
+      h('div', { class: 'tscroll' }, h('table', { class: 'dtable mt' },
+        h('colgroup', null, canBulk ? h('col', { style: { width: '36px' } }) : null, [1, 2, 3, 4, 5, 6, 7, 8].map((i) => h('col', { class: 'c' + i }))),
+        h('thead', null, h('tr', null, canBulk ? h('th', { class: 'ck' }, allChk) : null, head.map((x, i) => h('th', { class: i === 7 ? 'act' : null }, x)))),
+        h('tbody', null, rows.map(({ v, cells }) => h('tr', { class: sel.has(v.id) ? 'sel' : null }, canBulk ? h('td', { class: 'ck' }, rowChk(v)) : null, cells.map((c, i) => h('td', { class: i === 7 ? 'act' : null }, c))))))),
+      h('div', { class: 'mcards' }, cardRows.map(({ v, cells }) => h('div', { class: 'mcard' + (sel.has(v.id) ? ' sel' : '') },
+        h('div', { class: 'row1' }, canBulk ? rowChk(v) : null, cells[0], cells[6]), h('div', { class: 'meta' }, cells[1], cells[2]), h('div', { class: 'meta' }, cells[3], cells[4]), cells[7]))),
+      pager({ page: data.page || st.page, pageSize: PAGE, total: data.total }, (pg) => { st.page = pg; load(true); }));
+  }
+  function reload() { st.page = 1; load(true); }
   async function load(force) {
-    if (!swr.peek('delivery.board')) fill(grid, h('div', { class: 'card' }, skeletonRows(6)));
+    drawFilters();
+    const a = args(), key = 'delivery.board:' + JSON.stringify(a);
+    if (!swr.peek(key)) fill(tableBox, skeletonRows(8));
     try {
-      await swr.load('delivery.board', () => call('delivery.board', { pageSize: 200 }), (d, m) => { data = d; updated.textContent = 'Terakhir diperbarui ' + fmtDateTime(d.serverNow).split(', ')[1]; draw(); }, { maxAge: 20000, force });
-    } catch (e) { fill(grid, h('div', { class: 'card' }, emptyState({ title: 'Gagal memuat', text: e.message }))); }
+      await swr.load(key, () => call('delivery.board', a), (d) => { data = d; updated.textContent = 'Diperbarui ' + fmtDateTime(d.serverNow).split(', ')[1]; drawFilters(); drawTable(); }, { maxAge: 20000, force });
+    } catch (e) { fill(tableBox, emptyState({ title: 'Gagal memuat', text: e.message })); }
   }
+  const closeMenus = () => document.querySelectorAll('.rowmenu').forEach((m) => m.remove());
+  document.addEventListener('click', closeMenus);
+  window.addEventListener('scroll', closeMenus, true);
   load();
   const sec = Number((session.boot().settings || {}).refresh_visible_sec || 60) * 1000;
-  const timer = setInterval(() => { if (document.visibilityState === 'visible') load(true); }, sec);
-  return () => clearInterval(timer);
+  const timer = setInterval(() => { if (document.visibilityState === 'visible' && !sel.size && !document.querySelector('.overlay')) load(true); }, sec);
+  return () => { clearInterval(timer); closeMenus(); document.removeEventListener('click', closeMenus); window.removeEventListener('scroll', closeMenus, true); };
 }
 
 function detail(ctx) {

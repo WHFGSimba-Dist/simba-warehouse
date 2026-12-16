@@ -105,7 +105,7 @@ function loadingScreen(ctx) {
     const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 210 210');
     const bg = document.createElementNS(ns, 'circle'); Object.entries({ cx: 105, cy: 105, r: 94, fill: 'none', stroke: '#E6E7F8', 'stroke-width': 14 }).forEach(([k, v]) => bg.setAttribute(k, v));
-    const arc = document.createElementNS(ns, 'circle'); Object.entries({ cx: 105, cy: 105, r: 94, fill: 'none', stroke: paused ? '#FFC21A' : '#E8202A', 'stroke-width': 14, 'stroke-linecap': 'round', 'stroke-dasharray': '150 440', class: 'arc' }).forEach(([k, v]) => arc.setAttribute(k, v));
+    const arc = document.createElementNS(ns, 'circle'); Object.entries({ cx: 105, cy: 105, r: 94, fill: 'none', stroke: paused ? '#FFC107' : '#D93642', 'stroke-width': 14, 'stroke-linecap': 'round', 'stroke-dasharray': '150 440', class: 'arc' }).forEach(([k, v]) => arc.setAttribute(k, v));
     svg.append(bg, arc);
     const ring = h('div', { class: 'ring' + (loading && !paused ? ' active' : '') }, svg, h('div', { class: 'rt' }, ringNum, h('small', null, paused ? 'Sedang Pause' : (loading ? 'Durasi Loading' : 'Belum mulai'))));
     const tick = () => { const x = durationsOf(t.session); ringNum.textContent = hms(x.active); fill(durs, h('div', null, h('b', null, fmtDuration(x.active)), h('span', null, 'Loading')), h('div', null, h('b', null, fmtDuration(x.pause)), h('span', null, 'Pause')), h('div', null, h('b', null, fmtDuration(x.total)), h('span', null, 'Total'))); };
