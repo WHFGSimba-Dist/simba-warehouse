@@ -23,11 +23,11 @@ const FLAG = { PENDING: ['PENDING', 'PENDING'], PAUSED: ['PAUSED', 'PAUSED'], 'M
 export const statusPill = (s) => h('span', { class: 'st st-' + ((STATUS[s] || {}).cls || 'REGISTERED') }, s);
 export const flagPill = (f) => h('span', { class: 'st st-' + FLAG[f][0] }, FLAG[f][1]);
 
-export function truckMini(color = '#5B3CC4') {
+export function truckMini(color = '#5B3DC8') {
   const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg');
   s.setAttribute('viewBox', '0 0 52 34'); s.setAttribute('class', 'truckmini'); s.setAttribute('aria-hidden', 'true');
-  [['rect', { x: 1, y: 6, width: 32, height: 20, rx: 4, fill: color }], ['rect', { x: 33, y: 11, width: 16, height: 15, rx: 4, fill: '#E8202A' }], ['rect', { x: 39, y: 14, width: 7, height: 5, rx: 1, fill: '#fff', 'fill-opacity': '.85' }],
-    ['rect', { x: 5, y: 11, width: 16, height: 3, rx: 1.5, fill: '#FFC21A' }], ['circle', { cx: 10, cy: 28, r: 4.5, fill: '#0F1E4A' }], ['circle', { cx: 40, cy: 28, r: 4.5, fill: '#0F1E4A' }]].forEach(([t, a]) => {
+  [['rect', { x: 1, y: 6, width: 32, height: 20, rx: 4, fill: color }], ['rect', { x: 33, y: 11, width: 16, height: 15, rx: 4, fill: '#D93642' }], ['rect', { x: 39, y: 14, width: 7, height: 5, rx: 1, fill: '#fff', 'fill-opacity': '.85' }],
+    ['rect', { x: 5, y: 11, width: 16, height: 3, rx: 1.5, fill: '#FFC107' }], ['circle', { cx: 10, cy: 28, r: 4.5, fill: '#202957' }], ['circle', { cx: 40, cy: 28, r: 4.5, fill: '#202957' }]].forEach(([t, a]) => {
     const e = document.createElementNS(ns, t); Object.entries(a).forEach(([k, v]) => e.setAttribute(k, v)); s.appendChild(e);
   });
   return s;
@@ -35,7 +35,7 @@ export function truckMini(color = '#5B3CC4') {
 
 export function vehicleCard(v, onClick) {
   const c = h('button', { class: 'vcard', type: 'button', onclick: onClick },
-    h('div', { class: 'hd' }, truckMini(v.status === 'CANCELLED' ? '#94A3B8' : (v.vehicle_category === 'CONTAINER' ? '#12C2B0' : '#5B3CC4')),
+    h('div', { class: 'hd' }, truckMini(v.status === 'CANCELLED' ? '#94A3B8' : (v.vehicle_category === 'CONTAINER' ? '#2563EB' : '#5B3DC8')),
       h('div', { style: { minWidth: 0, flex: 1 } }, h('span', { class: 'plate' }, v.plate_no), h('small', null, v.expedition_name || '—'))),
     h('div', { class: 'tags' }, statusPill(v.status), (v.flags || []).map(flagPill)),
     h('div', { class: 'ln' }, icon('inapan'), h('span', null, v.destination_text || '—')),

@@ -1,4 +1,4 @@
-/* SIMBA Warehouse — design tokens (sumber: Stitch design system, opsi B navy → ungu). Sempat diganti biru tua solid lalu dikembalikan atas permintaan pengguna (14 Des 2026). */
+/* SIMBA Warehouse — design tokens v2: Soft Colorful Minimalist + Modern Industrial UI (Master Prompt v2, 16 Des 2026). Nama variabel lama dipertahankan agar semua modul ikut berubah. */
 @font-face{font-family:"Plus Jakarta Sans";font-weight:500;font-display:swap;src:url(../assets/fonts/plus-jakarta-sans-latin-500-normal.woff2) format("woff2")}
 @font-face{font-family:"Plus Jakarta Sans";font-weight:600;font-display:swap;src:url(../assets/fonts/plus-jakarta-sans-latin-600-normal.woff2) format("woff2")}
 @font-face{font-family:"Plus Jakarta Sans";font-weight:700;font-display:swap;src:url(../assets/fonts/plus-jakarta-sans-latin-700-normal.woff2) format("woff2")}
@@ -7,47 +7,51 @@
 @font-face{font-family:"JetBrains Mono";font-weight:700;font-display:swap;src:url(../assets/fonts/jetbrains-mono-latin-700-normal.woff2) format("woff2")}
 
 :root{
-  /* brand */
-  --simba-red:#E8202A; --coral:#FF6B4A; --primary:#BF0019; --primary-container:#FFEDEB;
-  --navy-deep:#0F1E4A; --royal-purple:#4B2A9E;
-  --panel-navy:#13235C; --panel-purple:#3B2A8F;
-  --portal-navy:#1B2F6B; --portal-purple:#5B3CC4;
-  --yellow:#FFC21A; --teal:#12C2B0;
-  /* surface & text */
-  --bg:#F4F5FC; --surface:#FFFFFF; --surface-2:#E6E7F8; --surface-3:#DCE0F5;
-  --border:#E4E4F2; --outline:#777493;
-  --ink:#1B1838; --muted:#5F5C7A;
-  --blob-peach:#FFE9E2; --blob-mint:#E3FAF6; --blob-butter:#FFF6D6;
-  /* feedback */
-  --success:#12883E; --warning:#A56A07; --danger:#DC2626; --info:#1B2F6B;
-  /* status pills (latar / teks) */
-  --st-registered-bg:#EEF0F4; --st-registered-fg:#475569;
-  --st-waiting-bg:#FEF3C7;    --st-waiting-fg:#92400E;
-  --st-arrived-bg:#E6E7F8;    --st-arrived-fg:#1B2F6B;
-  --st-ready-bg:#EDE9FE;      --st-ready-fg:#4B2A9E;
-  --st-loading-bg:#FFEDD5;    --st-loading-fg:#C2410C;
-  --st-paused-bg:#FEF9C3;     --st-paused-fg:#854D0E;
-  --st-completed-bg:#CCFBF1;  --st-completed-fg:#0F766E;
-  --st-spb-bg:#E6E7F8;        --st-spb-fg:#1B2F6B;
-  --st-released-bg:#DCFCE7;   --st-released-fg:#15803D;
-  --st-cancelled-bg:#FFE4E6;  --st-cancelled-fg:#BE123C;
-  --st-pending-bg:#FCE7F3;    --st-pending-fg:#BE185D;
-  --st-review-bg:#FAE8FF;     --st-review-fg:#A21CAF;
-  /* gradients */
-  --grad-shell:linear-gradient(160deg,var(--navy-deep) 0%,var(--royal-purple) 100%);
-  --grad-panel:linear-gradient(135deg,var(--panel-navy) 0%,var(--panel-purple) 100%);
-  --grad-portal:linear-gradient(135deg,var(--portal-navy) 0%,var(--portal-purple) 100%);
-  --grad-cta:linear-gradient(135deg,var(--simba-red) 0%,var(--coral) 100%);
-  /* type */
+  /* MERK — palet resmi Master Prompt v2 (16 Des 2026): Soft Colorful Minimalist + Modern Industrial */
+  --simba-red:#D93642; --coral:#E5525D; --primary:#D93642; --primary-container:#FCE7EB;
+  --navy-deep:#202957; --royal-purple:#5B3DC8;
+  --panel-navy:#202957; --panel-purple:#4A2F9E;
+  --portal-navy:#202957; --portal-purple:#5B3DC8;
+  --yellow:#FFC107; --teal:#22C55E;
+  /* warna fungsi (ikon/teks kuat) */
+  --c-navy:#1E2A5A; --c-red:#D93642; --c-orange:#E26A00; --c-yellow:#B7791F; --c-blue:#2563EB; --c-green:#16A34A; --c-purple:#7C3AED;
+  /* pastel (latar lembut) */
+  --t-lavender:#EDE7FA; --t-mint:#E2F3E9; --t-butter:#FFF4D9; --t-peach:#FFE9DC; --t-powder:#E2EDFF; --t-blush:#FCE7EB; --t-neutral:#EEF0F6;
+  /* permukaan & teks */
+  --bg:#F7F8FC; --surface:#FFFFFF; --surface-2:#F0F2F8; --surface-3:#E6E9F2;
+  --border:#E8EAF1; --outline:#8991A5;
+  --ink:#343A4E; --ink-strong:#202957; --muted:#6B7389; --muted-2:#8991A5; /* --muted digelapkan dari #8991A5 agar kontras ≥4,5:1 untuk teks kecil */
+  --blob-peach:#FFE9DC; --blob-mint:#E2F3E9; --blob-butter:#FFF4D9;
+  /* umpan balik */
+  --success:#16A34A; --warning:#B7791F; --danger:#D93642; --info:#2563EB;
+  /* pil status (latar / teks) — arti warna konsisten: hijau selesai, kuning menunggu, oranye proses aktif, biru info/kedatangan, ungu sorotan, merah batal */
+  --st-registered-bg:#EEF0F6; --st-registered-fg:#4A5168;
+  --st-waiting-bg:#FFF4D9;    --st-waiting-fg:#8A5A00;
+  --st-arrived-bg:#E2EDFF;    --st-arrived-fg:#1D4ED8;
+  --st-ready-bg:#EDE7FA;      --st-ready-fg:#6D28D9;
+  --st-loading-bg:#FFE9DC;    --st-loading-fg:#C2410C;
+  --st-paused-bg:#FFF4D9;     --st-paused-fg:#8A5A00;
+  --st-completed-bg:#E2F3E9;  --st-completed-fg:#15803D;
+  --st-spb-bg:#E2EDFF;        --st-spb-fg:#1E40AF;
+  --st-released-bg:#E2F3E9;   --st-released-fg:#166534;
+  --st-cancelled-bg:#FCE7EB;  --st-cancelled-fg:#B4232F;
+  --st-pending-bg:#FFE9DC;    --st-pending-fg:#B45309;
+  --st-review-bg:#EDE7FA;     --st-review-fg:#6D28D9;
+  /* gradien dibatasi: sidebar hampir polos, panel login navy→ungu, tombol merah lembut */
+  --grad-shell:linear-gradient(180deg,#202957 0%,#252C63 100%);
+  --grad-panel:linear-gradient(140deg,#202957 0%,#3A2E8C 60%,#4A2F9E 100%);
+  --grad-portal:linear-gradient(135deg,#202957 0%,#4A2F9E 100%);
+  --grad-cta:linear-gradient(180deg,#E04551 0%,#D93642 100%);
+  /* huruf */
   --font:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
-  /* radius, spacing, shadow, motion */
-  --r-sm:8px; --r-md:12px; --r-lg:14px; --r-xl:20px; --r-2xl:28px; --r-full:999px;
+  /* radius, jarak, bayangan (tipis), gerak */
+  --r-sm:8px; --r-md:10px; --r-lg:12px; --r-xl:16px; --r-2xl:24px; --r-full:999px;
   --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:24px; --sp-6:32px; --sp-7:40px;
-  --shadow-1:0 2px 8px rgba(27,47,107,.08);
-  --shadow-2:0 10px 30px rgba(27,47,107,.12);
-  --shadow-3:0 24px 60px rgba(15,30,74,.22);
-  --t-fast:150ms; --t-state:180ms; --t-move:280ms; --ease:cubic-bezier(.2,.8,.2,1);
+  --shadow-1:0 1px 2px rgba(32,41,87,.05),0 2px 8px rgba(32,41,87,.04);
+  --shadow-2:0 8px 24px rgba(32,41,87,.10);
+  --shadow-3:0 20px 50px rgba(32,41,87,.20);
+  --t-fast:150ms; --t-state:180ms; --t-move:260ms; --ease:cubic-bezier(.2,.8,.2,1);
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}

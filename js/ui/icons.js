@@ -41,10 +41,17 @@ const P = {
   refresh: 'M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5',
   clipboard: 'M9 4h6v3H9zM8 5H5v16h14V5h-3M8 12h8M8 16h5',
   box: 'M3 7.5L12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9',
-  lock: 'M6 11h12v10H6zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11'
+  lock: 'M6 11h12v10H6zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11',
+  eye: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17l9 5 9-5',
+  cube: 'M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10',
+  calendar: 'M8 3v3M16 3v3M4 8h16M5 5h14v15H5z',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  filter: 'M4 5h16l-6 8v6l-4-2v-4z'
 };
 
-export function icon(name, cls) {
+/** opts.duo = true → isi bentuk tipis (duotone geometris) di belakang garis. */
+export function icon(name, cls, opts) {
   const ns = 'http://www.w3.org/2000/svg';
   const s = document.createElementNS(ns, 'svg');
   s.setAttribute('viewBox', '0 0 24 24');
@@ -56,6 +63,11 @@ export function icon(name, cls) {
   s.setAttribute('aria-hidden', 'true');
   s.setAttribute('width', '18'); s.setAttribute('height', '18'); // ukuran aman bila CSS tidak mengatur
   if (cls) s.setAttribute('class', cls);
+  if (opts && opts.duo) {
+    const f = document.createElementNS(ns, 'path');
+    f.setAttribute('d', P[name] || P.info); f.setAttribute('fill', 'currentColor'); f.setAttribute('fill-opacity', '.18'); f.setAttribute('stroke', 'none');
+    s.appendChild(f);
+  }
   const p = document.createElementNS(ns, 'path');
   p.setAttribute('d', P[name] || P.info);
   s.appendChild(p);

@@ -1,1 +1,2 @@
-export const CONFIG = { GAS_URL: 'https://script.google.com/macros/s/AKfycbxPYpn6XyC5e51EJy-I_MKaCtJfpQLhNzoF5mTuY_5uKVXJJkYDynzGHaRS3qre1UMf/exec', GOOGLE_CLIENT_ID: '1056929406976-ao1bdgetq3r0g75qvgu94mhgqi60vqmr.apps.googleusercontent.com', ENV: 'STAGING', VERSION: '1.0.0-rc.1' };
+// Dibuat otomatis oleh scripts/build-config.js saat deploy di Vercel. Nilai di bawah hanya untuk pengembangan lokal.
+export const CONFIG = { GAS_URL: '/api', GOOGLE_CLIENT_ID: '', ENV: 'DEV', VERSION: 'dev' };

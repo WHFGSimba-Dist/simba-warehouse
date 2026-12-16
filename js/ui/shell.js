@@ -1,7 +1,7 @@
 // Kerangka staf: sidebar (desktop) / laci + navigasi bawah (HP), topbar, banner sinyal
 import { h, clear, initials, fill, add } from './dom.js';
 import { icon } from './icons.js';
-import { visibleMenu, BOTTOM, findItem } from '../menu.js';
+import { visibleMenu, BOTTOM, findItem, TONE } from '../menu.js';
 import { session } from '../store.js';
 import { net } from '../api.js';
 import { CONFIG } from '../config.js';
@@ -33,10 +33,10 @@ export function mountShell(root) {
     h('span', null, h('b', null, 'SIMBA'), h('small', null, 'Warehouse'))));
   visibleMenu(boot).forEach((g) => {
     if (g.group) add(side, h('div', { class: 'nav-group' }, g.group));
-    g.items.forEach((it) => add(side, h('a', { class: 'nav-item' + (it.soon ? ' is-soon' : ''), href: '#' + it.route, dataset: { id: it.id }, title: it.soon ? it.label + ' — sedang dibangun' : null, onclick: closeDrawer },
-      icon(it.icon), h('span', null, it.label), it.soon ? h('span', { class: 'soon', 'aria-label': 'sedang dibangun' }) : null)));
+    g.items.forEach((it) => add(side, h('a', { class: 'nav-item tone-' + (TONE[g.group] || 'purple') + (it.soon ? ' is-soon' : ''), href: '#' + it.route, dataset: { id: it.id }, title: it.soon ? it.label + ' — sedang dibangun' : null, onclick: closeDrawer },
+      h('span', { class: 'ni' }, icon(it.icon, null, { duo: true })), h('span', null, it.label), it.soon ? h('span', { class: 'soon', 'aria-label': 'sedang dibangun' }) : null)));
   });
-  add(side, h('a', { class: 'nav-item', href: '#/akun', dataset: { id: 'akun' }, onclick: closeDrawer }, icon('user'), h('span', null, 'Akun Saya')));
+  add(side, h('a', { class: 'nav-item tone-purple', href: '#/akun', dataset: { id: 'akun' }, onclick: closeDrawer }, h('span', { class: 'ni' }, icon('user', null, { duo: true })), h('span', null, 'Akun Saya')));
   add(side, h('div', { class: 'foot' }, 'SIMBA Warehouse · ' + (boot.version || '')));
 
   // bottom nav (HP)

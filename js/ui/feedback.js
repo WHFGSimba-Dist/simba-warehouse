@@ -86,22 +86,13 @@ export function skeletonRows(n = 5) {
     Array.from({ length: n }, (_, i) => h('div', { class: 'sk', style: { height: '18px', width: (92 - (i % 3) * 14) + '%' } })));
 }
 
-export function emptyState({ title = 'Data Tidak Ditemukan', text = '', action = null } = {}) {
-  return h('div', { class: 'empty' }, boxesIllustration(), h('b', null, title), text ? h('div', null, text) : null, action);
+/** Empty state dengan ilustrasi isometric. ill: karton | rak | truk | kontainer | forklift | gudang */
+export function emptyState({ title = 'Data Tidak Ditemukan', text = '', action = null, ill = 'karton' } = {}) {
+  return h('div', { class: 'empty' }, illustration(ill, 'ill'), h('b', null, title), text ? h('div', null, text) : null, action);
 }
 
-function boxesIllustration() {
-  const ns = 'http://www.w3.org/2000/svg';
-  const s = document.createElementNS(ns, 'svg');
-  s.setAttribute('viewBox', '0 0 120 80'); s.setAttribute('class', 'ill'); s.setAttribute('aria-hidden', 'true');
-  [[10, 44, 34, '#FFE9E2', '#FF6B4A'], [46, 30, 30, '#E6E7F8', '#5B3CC4'], [78, 48, 30, '#E3FAF6', '#12C2B0']].forEach(([x, y, w, f, st]) => {
-    const r = document.createElementNS(ns, 'rect');
-    Object.entries({ x, y, width: w, height: w, rx: 6, fill: f, stroke: st, 'stroke-width': 2 }).forEach(([k, v]) => r.setAttribute(k, v));
-    s.appendChild(r);
-  });
-  const l = document.createElementNS(ns, 'path'); l.setAttribute('d', 'M4 76h112'); l.setAttribute('stroke', '#E4E4F2'); l.setAttribute('stroke-width', '3'); l.setAttribute('stroke-linecap', 'round');
-  s.appendChild(l);
-  return s;
+export function illustration(name, cls) {
+  return h('img', { class: cls || 'illus', src: 'assets/illustrations/' + name + '.svg', alt: '', 'aria-hidden': 'true', loading: 'lazy', decoding: 'async' });
 }
 
 export function errorText(e) {

@@ -1,4 +1,6 @@
 // Menu per peran mengikuti izin dari server (boot.perms). Menu yang belum dibangun ditandai "Segera".
+// Warna kelompok (ikon geometris berwarna di sidebar): ungu ringkasan, oranye outbound, biru inbound, ungu-merah pasca-release, hijau data & sistem
+export const TONE = { null: 'purple', Outbound: 'orange', 'Tugas Saya': 'orange', Inbound: 'blue', 'Pasca-Release': 'red', 'Data & Sistem': 'green' };
 export const MENU = [
   { group: null, items: [{ id: 'dashboard', label: 'Dashboard', icon: 'dashboard', route: '/dashboard', perm: 'dashboard.view' }] },
   {
