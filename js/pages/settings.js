@@ -20,6 +20,7 @@ export function render(ctx) {
       let input;
       if (s.type === 'B') input = h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.value || null, disabled: !canEdit || null }), h('span', null, s.value ? 'Ya' : 'Tidak'));
       else if (s.type === 'J') input = h('div', { class: 'chips', style: { flexWrap: 'wrap' } }, (s.value || []).map((c) => h('span', { class: 'pill violet' }, c.label)));
+      else if (s.type === 'D') input = h('input', { class: 'input', type: 'date', value: s.value || '', max: new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10), readonly: !canEdit || null, style: { maxWidth: '200px' } });
       else input = h('input', { class: 'input', type: s.type === 'N' ? 'number' : 'text', value: s.value, readonly: !canEdit || null, inputmode: s.type === 'N' ? 'numeric' : null, style: { maxWidth: s.type === 'N' ? '160px' : '360px' } });
       if (s.type !== 'J') inputs[s.key] = { s, input };
       const tag = /SEMENTARA|DRAF|OPEN|USULAN/.exec(s.description || '');

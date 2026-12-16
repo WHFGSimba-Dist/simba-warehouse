@@ -26,7 +26,7 @@ function registrasi(ctx) {
   const syncBtn = h('button', { class: 'btn btn-primary', type: 'button' }, icon('refresh'), 'Sinkron Sekarang');
   ctx.el.append(head('Kotak Masuk Registrasi', 'Data dari Google Form (sheet GForm, hanya dibaca). Kendaraan yang belum cocok dengan Master perlu dikonfirmasi.', info, syncBtn), chips, box);
   syncBtn.addEventListener('click', () => busy(syncBtn, async () => {
-    try { const r = await call('intake.syncNow', {}, { write: true }); toast(`Sinkron selesai: ${r.created} kendaraan baru, ${r.duplicate} duplikat, ${r.error} error.`); swr.invalidate('delivery.'); load(); }
+    try { const r = await call('intake.syncNow', {}, { write: true }); toast(`Sinkron selesai: ${r.created} kendaraan baru, ${r.duplicate} duplikat, ${r.error} error` + (r.beforeStart ? `, ${r.beforeStart} dilewati (sebelum tanggal mulai)` : '') + '.'); swr.invalidate('delivery.'); load(); }
     catch (e) { toast(e.message, 'err'); }
   }));
   const ST = { CREATED: ['Dibuat', 'ok'], DUPLICATE: ['Duplikat', 'warn'], ERROR: ['Error', 'bad'], NEW: ['Baru', 'info'] };
