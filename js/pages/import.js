@@ -29,6 +29,14 @@ function parseCsv(text) {
   return rows.filter((r) => r.some((v) => String(v).trim() !== ''));
 }
 
+// read-excel-file versi baru mengembalikan daftar sheet [{ sheet, data }]; versi lama langsung baris. Ambil sheet pertama.
+function toGrid(res) {
+  if (Array.isArray(res) && res.length && !Array.isArray(res[0]) && res[0] && Array.isArray(res[0].data)) return res[0].data;
+  if (res && !Array.isArray(res) && Array.isArray(res.data)) return res.data;
+  if (res && !Array.isArray(res) && Array.isArray(res.rows)) return res.rows;
+  return Array.isArray(res) ? res : [];
+}
+
 export function render(ctx) {
   const st = { type: 'product', tpl: null, rows: null, preview: null, fileName: '' };
   const typeSel = h('select', { class: 'select', 'aria-label': 'Jenis Master' }, TYPES.map(([v, l]) => h('option', { value: v }, l)));
@@ -72,7 +80,7 @@ export function render(ctx) {
       const t = await template();
       let grid;
       if (/\.csv$/i.test(f.name)) grid = parseCsv(await f.text());
-      else { const read = await loadScript('js/vendor/read-excel-file.min.js', 'readXlsxFile'); grid = await read(f); }
+      else { const read = await loadScript('js/vendor/read-excel-file.min.js', 'readXlsxFile'); grid = toGrid(await read(f)); }
       if (!grid.length) throw new Error('File kosong.');
       const head = grid[0].map((x) => String(x ?? '').trim().toLowerCase());
       const map = t.columns.map((c) => ({ field: c.field, idx: head.indexOf(c.header.toLowerCase()) }));
