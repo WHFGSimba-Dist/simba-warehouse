@@ -1,5 +1,6 @@
 // Halaman Outbound ringkas: Kotak Masuk Registrasi, Delivery Planning, Tugas Checker, Loading Management,
 // Loading Complete, SPB / Nomor Pengiriman, Truck Release. Dipilih berdasarkan route.
+import { art } from '../ui/art.js';
 import { h, fill, add, fmtDateTime, fmtTime, fmtNum, fmtDuration, debounce } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { call } from '../api.js';
@@ -8,6 +9,7 @@ import { dataList, searchBox } from '../ui/list.js';
 import { buildForm } from '../ui/form.js';
 import { dialog, toast, confirmBox, busy, skeletonRows, emptyState } from '../ui/feedback.js';
 import { vehicleCard, statusPill, actConfirmRegistration, actAssign, actSpb, actRelease } from '../ops.js';
+const PIC = {'calendar': 'ic_delivery', 'truck': 'truk_dist', 'cube': 'karton', 'chart': 'monitor', 'alert': 'rute'}; // v1.3: ikon KPI 3D
 
 const head = (t, p, ...right) => h('div', { class: 'page-head' }, h('div', { class: 't' }, h('h2', null, t), h('p', null, p)), right);
 const open = (v) => () => { location.hash = '#/monitoring/' + v.id; };
@@ -83,7 +85,7 @@ function planning(ctx) {
     h('div', { class: 'card pad-t' }, h('div', { class: 'sec-in' }, tblTitle, h('small', null, 'Setiap kendaraan GForm hanya dapat tertaut ke satu rencana. Tautan otomatis: tanggal, ekspedisi, dan tipe kendaraan sama.')), tblBox),
     h('div', { class: 'card pad-t warn-t' }, h('div', { class: 'sec-in' }, h('span', { class: 'ttl' }, icon('alert'), unTitle), h('small', null, 'Kendaraan GForm pada rentang ini yang belum cocok ke rencana mana pun. Tinjau atau tautkan manual.')), unBox));
   [from, to].forEach((i) => i.addEventListener('change', () => { st.from = from.value || today; st.to = to.value < st.from ? st.from : to.value; load(); }));
-  const kpi = (label, value, sub, ic, tone) => h('div', { class: 'kx tone-' + tone }, h('span', { class: 'kx-i' }, icon(ic, null, { duo: true })), h('div', { class: 'kx-t' }, h('span', { class: 'k' }, label), h('b', { class: 'v' }, value), sub ? h('small', null, sub) : null));
+  const kpi = (label, value, sub, ic, tone) => h('div', { class: 'kx tone-' + tone }, h('span', { class: 'kx-i' + (PIC[ic] ? ' pic' : '') }, PIC[ic] ? h('img', { src: art(PIC[ic]), alt: '', loading: 'lazy' }) : icon(ic, null, { duo: true })), h('div', { class: 'kx-t' }, h('span', { class: 'k' }, label), h('b', { class: 'v' }, value), sub ? h('small', null, sub) : null));
   const hit = (r) => !st.q || [r.destination_text, r.expedition_name, r.vehicle_type, r.plate_no, r.vehicle && r.vehicle.plate_no].some((x) => String(x || '').toUpperCase().includes(st.q));
   function draw() {
     if (!data) return;

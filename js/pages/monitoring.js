@@ -28,6 +28,7 @@ export function render(ctx) {
   const st = { status: ctx.query.status || '', flag: '', q: '', dateMode: 'aktif', from: todayWib(), to: todayWib(), expedition: '', destination: '', sort: 'status', page: 1 };
   const sel = new Map(); // id → kendaraan terpilih (aksi massal)
   let flashId = '';
+  let mst = null; // cache Master ekspedisi & kubikasi untuk Konfirmasi Data di baris
   const canBulk = Object.values(BULK).some((b) => session.can(b.perm));
   const tabsEl = h('div', { class: 'mtabs', role: 'tablist' });
   const flagsEl = h('div', { class: 'chips' });
@@ -110,6 +111,48 @@ export function render(ctx) {
     } }] });
   }
   // Menu aksi lain: popover posisi tetap di body agar tidak terpotong area gulir tabel
+  // v1.3: Konfirmasi Data registrasi langsung di baris (tanpa pop-up). Ekspedisi & tipe tetap wajib dari Master (aturan backend).
+  const norm = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\b(PT|CV|TBK)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  async function masters() {
+    if (!mst) {
+      const [e, c] = await Promise.all([call('master.list', { type: 'expedition', active: true, all: true }), call('master.list', { type: 'vehicle_capacity', active: true, all: true })]);
+      mst = { exps: e.rows, caps: c.rows };
+    }
+    return mst;
+  }
+  function guessExp(v, exps) {
+    if (v.expedition_id && exps.some((e) => e.id === v.expedition_id)) return v.expedition_id;
+    const raw = norm(v.expedition_raw || v.expedition_name); if (!raw) return '';
+    const hit = exps.find((e) => [e.canonical_name].concat(String(e.name_variants || '').split('|')).some((n) => { const x = norm(n); return x && (x === raw || raw.includes(x) || x.includes(raw)); }))
+      || exps.find((e) => norm(e.canonical_name).split(' ')[0] === raw.split(' ')[0]);
+    return hit ? hit.id : '';
+  }
+  function inlineConfirm(v) {
+    const sel = h('select', { class: 'select sm', 'aria-label': 'Ekspedisi ' + v.plate_no }, h('option', { value: '' }, 'Memuat…'));
+    const cap = h('select', { class: 'select sm', 'aria-label': 'Tipe kendaraan ' + v.plate_no });
+    const btn = h('button', { class: 'btn btn-primary', type: 'button', disabled: true }, 'Konfirmasi');
+    const box = h('div', { class: 'ic-box' }, h('small', null, 'Form: ' + (v.expedition_raw || v.expedition_name || '—') + ' · ' + (v.vehicle_type_raw || v.vehicle_type || '—')), sel, cap, btn);
+    const fillCaps = () => {
+      const list = mst.caps.filter((c) => c.expedition_id === sel.value), rawT = norm(v.vehicle_type_raw || v.vehicle_type);
+      const pick = (list.find((c) => c.id === v.vehicle_capacity_id) || list.find((c) => norm(c.vehicle_type) === rawT || String(c.type_variants || '').split('|').some((x) => norm(x) === rawT)) || {}).id || '';
+      cap.replaceChildren(h('option', { value: '' }, list.length ? 'Pilih tipe' : 'Tipe belum ada di Master'), ...list.map((c) => h('option', { value: c.id, selected: c.id === pick || null }, c.vehicle_type + ' · ' + c.capacity_m3 + ' m³')));
+      btn.disabled = !(sel.value && cap.value);
+    };
+    masters().then(({ exps }) => {
+      const g = guessExp(v, exps);
+      sel.replaceChildren(h('option', { value: '' }, 'Pilih ekspedisi'), ...exps.map((e) => h('option', { value: e.id, selected: e.id === g || null }, e.canonical_name + (e.id === g && e.id !== v.expedition_id ? ' (saran)' : ''))));
+      fillCaps();
+    }).catch((e) => { console.error('inlineConfirm', e); toast(e.message, 'err'); });
+    sel.addEventListener('change', fillCaps); cap.addEventListener('change', () => { btn.disabled = !(sel.value && cap.value); });
+    btn.addEventListener('click', async () => {
+      btn.disabled = true; btn.textContent = 'Memproses…';
+      try {
+        await call('delivery.confirmRegistration', { id: v.id, expeditionId: sel.value, vehicleCapacityId: cap.value, version: v.version }, { write: true });
+        toast(v.plate_no + ' dikonfirmasi. Status: Menunggu Verifikasi.'); flashId = v.id; load(true);
+      } catch (e) { toast(e.message, 'err'); btn.disabled = false; btn.textContent = 'Konfirmasi'; }
+    });
+    return box;
+  }
   async function quickVerify(v, btn) {
     btn.disabled = true; btn.textContent = 'Memproses…';
     try {
@@ -153,8 +196,9 @@ export function render(ctx) {
       const stat = h('div', { class: 'c-st' }, stPill(v.status), v.pending ? h('span', { class: 'st st-PENDING', title: v.pending.reason }, 'Pending') : null, v.loading_activity === 'PAUSED' ? flagPill('PAUSED') : null);
       // Konfirmasi Tiba sekali klik (waktu tiba = sekarang); koreksi data tetap lewat menu ⋯ → Verifikasi Kedatangan
       const quick = v.status === 'WAITING VERIFICATION' && session.can('delivery.verify') && !v.pending
-        ? h('button', { class: 'btn btn-primary', type: 'button', onclick: (e) => quickVerify(v, e.currentTarget) }, 'Konfirmasi Tiba') : null;
-      const act = h('div', { class: 'c-act' }, quick || acts.main[0] || h('a', { class: 'btn btn-outline', href: '#/monitoring/' + v.id }, 'Detail'), moreMenu(v, quick ? { main: [null, ...acts.main], more: acts.more } : acts));
+        ? h('button', { class: 'btn btn-primary', type: 'button', onclick: (e) => quickVerify(v, e.currentTarget) }, 'Konfirmasi Tiba')
+        : v.status === 'REGISTERED' && session.can('intake.manage') ? inlineConfirm(v) : null;
+      const act = h('div', { class: 'c-act' }, quick || acts.main[0] || h('a', { class: 'btn btn-outline', href: '#/monitoring/' + v.id }, 'Detail'), moreMenu(v, quick ? { main: v.status === 'REGISTERED' ? [null] : [null, ...acts.main], more: acts.more } : acts));
       return [plate, exp, dest, vol, time, chk, stat, act];
     };
     const rows = data.rows.map((v) => ({ v, cells: cellsOf(v) }));

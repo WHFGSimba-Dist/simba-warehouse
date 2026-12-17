@@ -1,4 +1,5 @@
 // Dashboard (§6), Reports & Ekspor (§21, Lampiran D), Audit Log (§22), Status Sistem (Bagian 8.4).
+import { art, slideshow } from '../ui/art.js';
 import { h, fill, add, fmtDate, fmtDateTime, fmtNum, fmtDuration, debounce } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { call } from '../api.js';
@@ -32,17 +33,23 @@ const card = (title, ic, ...kids) => h('div', { class: 'card pad dcard' }, h('di
 
 /* =========================== Dashboard =========================== */
 /** Kartu KPI: ikon geometris di petak pastel + angka besar + keterangan. tone: blue|green|orange|purple|red|yellow|navy */
-function kpi(label, value, sub, ic, tone, href) {
-  const inner = [h('span', { class: 'kx-i' }, icon(ic, null, { duo: true })), h('div', { class: 'kx-t' }, h('span', { class: 'k' }, label), h('b', { class: 'v' }, value), sub ? h('small', null, sub) : null)];
+function kpi(label, value, sub, ic, tone, href, pic) {
+  const inner = [h('span', { class: 'kx-i' + (pic ? ' pic' : '') }, pic ? h('img', { src: art(pic), alt: '', loading: 'lazy' }) : icon(ic, null, { duo: true })), h('div', { class: 'kx-t' }, h('span', { class: 'k' }, label), h('b', { class: 'v' }, value), sub ? h('small', null, sub) : null)];
   return href ? h('a', { class: 'kx tone-' + tone, href }, inner) : h('div', { class: 'kx tone-' + tone }, inner);
 }
 const STATE_LBL = { LOADING: ['Loading', 'st-LOADING'], PAUSED: ['Pause', 'st-PAUSED'], ASSIGNED: ['Ditugaskan', 'st-ARRIVED'], IDLE: ['Tanpa tugas', 'st-REGISTERED'], OFF: ['Tidak login', 'st-REGISTERED'] };
 
+// Garis kuning di bawah sapaan (digambar saat halaman dibuka)
+function swoosh() {
+  const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
+  s.setAttribute('viewBox', '0 0 220 14'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', 'w-swoosh'); s.setAttribute('preserveAspectRatio', 'none');
+  p.setAttribute('d', 'M4 9 C60 2 150 2 216 7'); s.append(p); return s;
+}
 const QUICK = [
-  { label: 'Receiving', sub: 'Terima barang masuk', href: '#/receiving/baru', icon: 'receive', tone: 'blue', perm: ['receiving.write'] },
-  { label: 'Putaway', sub: 'Simpan barang ke Bin', href: '#/putaway', icon: 'putaway', tone: 'green', perm: ['putaway.write', 'receiving.view'] },
-  { label: 'Delivery Planning', sub: 'Rencana vs aktual', href: '#/planning', icon: 'calendar', tone: 'purple', perm: ['plan.view', 'plan.write'] },
-  { label: 'Delivery Monitoring', sub: 'Status armada', href: '#/monitoring', icon: 'truck', tone: 'red', perm: ['delivery.view'] }
+  { label: 'Receiving', sub: 'Terima barang masuk', href: '#/receiving/baru', icon: 'receive', tone: 'blue', perm: ['receiving.write'], pic: 'ic_receiving' },
+  { label: 'Putaway', sub: 'Simpan barang ke Bin', href: '#/putaway', icon: 'putaway', tone: 'green', perm: ['putaway.write', 'receiving.view'], pic: 'ic_putaway' },
+  { label: 'Delivery Planning', sub: 'Rencana vs aktual', href: '#/planning', icon: 'calendar', tone: 'purple', perm: ['plan.view', 'plan.write'], pic: 'rute' },
+  { label: 'Delivery Monitoring', sub: 'Status armada', href: '#/monitoring', icon: 'truck', tone: 'red', perm: ['delivery.view'], pic: 'ic_delivery' }
 ];
 
 function dashboard(ctx) {
@@ -63,16 +70,16 @@ function dashboard(ctx) {
   const longDate = new Date(Date.now() + 7 * 3600e3).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   const hero = h('section', { class: 'welcome' },
     h('div', { class: 'w-t' },
-      h('h2', null, 'Halo, ' + String(u.full_name || 'Tim Gudang').split(' ')[0] + '! ', h('span', { class: 'wave', 'aria-hidden': 'true' }, '👋')),
-      h('p', null, 'Pantau aktivitas gudang dan distribusi SIMBA hari ini: barang masuk, antrean muat, sampai kendaraan keluar.'),
+      h('span', { class: 'w-live' }, h('span', { class: 'dot' }), 'Live'),
+      h('h2', null, h('span', { class: 'w-name' }, 'Halo, ' + String(u.full_name || 'Tim Gudang').split(' ')[0] + '!',
+        swoosh())),
+      h('p', null, 'Selamat bekerja. Pantau aktivitas gudang dan distribusi SIMBA hari ini.'),
       h('span', { class: 'w-date' }, icon('calendar'), longDate + ' (WIB)'), stamp, hl),
-    h('div', { class: 'w-scene', 'aria-hidden': 'true' },
-      h('img', { class: 'w-g', src: 'assets/illustrations/gudang.svg', alt: '' }), h('img', { class: 'w-k', src: 'assets/illustrations/kontainer.svg', alt: '' }),
-      h('img', { class: 'w-t1', src: 'assets/illustrations/truk.svg', alt: '' }), h('img', { class: 'w-f', src: 'assets/illustrations/forklift.svg', alt: '' })));
+    slideshow({ cls: 'w-ss' }));
   ctx.el.append(
     hero,
     h('div', { class: 'qlinks' }, QUICK.filter((q) => q.perm.some((x) => session.can(x))).map((q) => h('a', { class: 'ql tone-' + q.tone, href: q.href },
-      h('span', { class: 'kx-i' }, icon(q.icon, null, { duo: true })), h('span', { class: 't' }, h('b', null, q.label), h('small', null, q.sub)), icon('chevronRight', 'ar')))),
+      h('span', { class: 'kx-i pic' }, h('img', { src: art(q.pic), alt: '' })), h('span', { class: 't' }, h('b', null, q.label), h('small', null, q.sub)), icon('chevronRight', 'ar')))),
     h('div', { class: 'card pad dash-period' }, icon('calendar'), h('span', { class: 'lbl' }, 'Tanggal:'), qToday, qYest, h('span', { class: 'sp' }), dateIn),
     box,
     h('div', { class: 'sec-t big' }, icon('chart'), 'Operation KPI Analytics', h('span', { class: 'sp' }), rangeLbl, h('div', { class: 'chips' }, rangeBtns)),
@@ -104,17 +111,17 @@ function dashboard(ctx) {
       d.alerts.length ? h('div', { class: 'alerts' }, d.alerts.map((a) => h('a', { class: 'alert ' + a.level, href: a.href }, icon(a.level === 'err' ? 'alert' : a.level === 'warn' ? 'alert' : 'info'), h('b', null, a.count), h('span', null, a.text)))) : h('div', { class: 'note', style: { marginBottom: '14px' } }, icon('check'), h('span', null, 'Tidak ada hal yang perlu perhatian.')),
       h('div', { class: 'sec-t big' }, icon('layers'), 'Warehouse Summary'),
       h('div', { class: 'kx-row' },
-        kpi('Inbound / Receiving', fmtNum(w.receiving), fmtNum(w.qty) + ' CTN diterima · tgl receiving', 'receive', 'blue', '#/receiving'),
-        kpi('Putaway Selesai', fmtNum(w.putaway_done) + ' / ' + fmtNum(w.receiving), fmtNum(w.putaway) + ' alokasi Bin · Receiving tanggal ini', 'putaway', 'green', '#/putaway'),
-        kpi('Delivery Terdaftar', fmtNum(w.delivery), 'kendaraan · tgl registrasi', 'truck', 'orange', '#/monitoring'),
-        kpi('Kubikasi', fmtNum(w.volume_m3) + ' m³', 'Σ volume aktual kendaraan terdaftar', 'cube', 'purple')),
+        kpi('Inbound / Receiving', fmtNum(w.receiving), fmtNum(w.qty) + ' CTN diterima · tgl receiving', 'receive', 'blue', '#/receiving', 'scanner'),
+        kpi('Putaway Selesai', fmtNum(w.putaway_done) + ' / ' + fmtNum(w.receiving), fmtNum(w.putaway) + ' alokasi Bin · Receiving tanggal ini', 'putaway', 'green', '#/putaway', 'forklift'),
+        kpi('Delivery Terdaftar', fmtNum(w.delivery), 'kendaraan · tgl registrasi', 'truck', 'orange', '#/monitoring', 'truk_dist'),
+        kpi('Kubikasi', fmtNum(w.volume_m3) + ' m³', 'Σ volume aktual kendaraan terdaftar', 'cube', 'purple', null, 'karton')),
       h('div', { class: 'sec-t big' }, icon('monitor'), 'Delivery Overview', h('small', { class: 'muted' }, ' · kendaraan terdaftar ' + fmtDate(d.date) + ', dikelompokkan menurut status saat ini')),
       h('div', { class: 'kx-row five' },
-        kpi('Total Registrasi', fmtNum(o.total), o.cancelled ? o.cancelled + ' dibatalkan (tidak dihitung)' : 'tanpa yang dibatalkan', 'clipboard', 'navy'),
-        kpi('Tunggu Muat', fmtNum(o.waiting), 'Registered s/d READY PL', 'history', 'yellow'),
-        kpi('Sedang Loading', fmtNum(o.loading), 'LOADING (termasuk Pause)', 'door', 'orange'),
-        kpi('Loading Selesai', fmtNum(o.done), 'Loading Completed & SPB Issued', 'done', 'green'),
-        kpi('SPB Released', fmtNum(o.released), 'sudah keluar gudang', 'release', 'blue')),
+        kpi('Total Registrasi', fmtNum(o.total), o.cancelled ? o.cancelled + ' dibatalkan (tidak dihitung)' : 'tanpa yang dibatalkan', 'clipboard', 'navy', null, 'checklist'),
+        kpi('Tunggu Muat', fmtNum(o.waiting), 'Registered s/d READY PL', 'history', 'yellow', null, 'ic_loading'),
+        kpi('Sedang Loading', fmtNum(o.loading), 'LOADING (termasuk Pause)', 'door', 'orange', null, 'dock'),
+        kpi('Loading Selesai', fmtNum(o.done), 'Loading Completed & SPB Issued', 'done', 'green', null, 'ic_picking'),
+        kpi('SPB Released', fmtNum(o.released), 'sudah keluar gudang', 'release', 'blue', null, 'truk_kota')),
       h('div', { class: 'live-row' }, h('span', { class: 'lbl' }, 'Status aktif saat ini:'),
         [['REGISTERED', 'Registered'], ['WAITING VERIFICATION', 'Menunggu Verifikasi'], ['ARRIVED', 'Arrived'], ['READY PL', 'Ready PL'], ['LOADING', 'Loading'], ['LOADING COMPLETED', 'Loading Completed'], ['SPB ISSUED', 'SPB Issued']]
           .map(([s, l]) => h('a', { class: 'st st-' + ({ 'WAITING VERIFICATION': 'WAITING', 'READY PL': 'READY', 'LOADING COMPLETED': 'COMPLETED', 'SPB ISSUED': 'SPB' }[s] || s), href: mon(s) }, l + ' ' + fmtNum(k[s]))),

@@ -200,3 +200,37 @@ button,input,select,textarea{font:inherit;color:inherit}
 .filepick{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:52px;padding:10px 12px;border:1.5px dashed var(--border);border-radius:var(--r-md);background:#FAFAFE}
 .filepick input{position:absolute;width:1px;height:1px;opacity:0}
 .filepick .name{color:var(--muted);font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+/* ===== v1.3: slideshow & gambar 3D ===== */
+.ss{position:relative;border-radius:22px;overflow:hidden;background:#EEF1FB;height:300px}
+.ss.dark{background:#20245E}
+.ss-s{position:absolute;inset:0;opacity:0;animation:ssfade 20s infinite both}
+.ss-s:first-child{opacity:1}
+.ss-kb{position:absolute;right:4%;top:6%;width:64%;max-height:76%;object-fit:contain;animation:sszoom 20s infinite both}
+.ss-fg{position:absolute;left:3%;bottom:8%;width:44%;max-height:54%;object-fit:contain;filter:drop-shadow(0 16px 16px rgba(14,16,48,.3));animation:ssslide 20s infinite both}
+.ss-cap{position:absolute;left:4%;top:7%;max-width:48%;background:rgba(255,255,255,.95);border-radius:14px;padding:10px 14px;box-shadow:0 12px 28px rgba(14,16,48,.18);color:#14163A;animation:sscap 20s infinite both}
+.ss-cap span{display:inline-block;background:var(--simba-yellow);color:#3A2A00;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+.ss-cap b{display:block;font-size:15px;margin-top:6px}.ss-cap small{display:block;font-size:12.5px;color:#55597A}
+.ss-bars{position:absolute;left:4%;right:4%;bottom:12px;display:flex;gap:6px}
+.ss-bars span{flex:1;height:4px;border-radius:9px;background:rgba(20,22,58,.12);overflow:hidden}.ss.dark .ss-bars span{background:rgba(255,255,255,.25)}
+.ss-bars i{display:block;height:100%;background:var(--simba-yellow);transform:scaleX(0);transform-origin:left;animation:ssbar 20s linear infinite both}
+@keyframes ssfade{0%{opacity:0}3%,25%{opacity:1}28%,100%{opacity:0}}
+@keyframes sszoom{0%{transform:scale(1.08)}28%,100%{transform:scale(1)}}
+@keyframes ssslide{0%{transform:translateX(-60px);opacity:0}5%{transform:none;opacity:1}25%,100%{transform:translateX(8px)}}
+@keyframes sscap{0%,2%{transform:translateY(14px);opacity:0}6%,25%{transform:none;opacity:1}28%,100%{opacity:0}}
+@keyframes ssbar{0%{transform:scaleX(0)}25%{transform:scaleX(1)}25.01%,100%{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.ss-s,.ss-kb,.ss-fg,.ss-cap,.ss-bars i{animation:none}.ss-bars span:first-child i{transform:none}}
+.art-float{animation:artfloat 6s ease-in-out infinite}@keyframes artfloat{50%{transform:translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){.art-float{animation:none}}
+/* v1.3 shell: navy pekat, menu aktif kuning (mockup disetujui) */
+.side{background:var(--navy-ink)}
+.nav-item.on{background:rgba(255,197,49,.14);color:#fff;box-shadow:inset 3px 0 0 var(--simba-yellow)}
+.nav-item.on .ni{background:rgba(255,197,49,.18);color:var(--simba-yellow)}
+.envbadge{background:var(--simba-yellow-tint)!important;color:var(--simba-yellow-ink)!important;border-color:#F5DC93!important}
+.bottomnav a.on,.bottomnav a[aria-current="page"]{color:var(--simba-yellow-ink);background:var(--simba-yellow-tint)}
+/* v1.3 kepala halaman dengan gambar 3D */
+.page-head.has-art{position:relative;align-items:center;background:#fff;border:1px solid var(--border);border-radius:20px;padding:16px 22px;overflow:hidden;box-shadow:0 4px 16px rgba(20,22,58,.04)}
+.page-head.has-art::before{content:"";position:absolute;right:-40px;top:-80px;width:220px;height:220px;border-radius:50%;background:var(--simba-yellow-tint);pointer-events:none}
+.page-head.has-art>*{position:relative}
+.ph-art{width:96px;height:72px;object-fit:contain;flex:none}
+@media (max-width:767px){.page-head.has-art{padding:12px 14px;gap:10px}.ph-art{width:60px;height:46px}}
+@media (max-width:767px){.page-head.has-art .ph-art{position:absolute;right:10px;top:10px;width:56px;height:44px}.page-head.has-art .t h2{padding-right:58px}.page-head.has-art::before{width:150px;height:150px;right:-50px;top:-60px}}

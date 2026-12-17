@@ -87,3 +87,20 @@
 .lg-form{display:flex;flex-direction:column;gap:14px}
 .lg-info{display:flex;gap:10px;padding:12px 14px;border-radius:12px;background:var(--surface-2);color:var(--navy-deep);font-size:13px;font-weight:600}
 .lg-info svg{width:18px;height:18px;flex:none}
+/* ===== v1.3 (mockup disetujui): panel navy, slideshow 3D, fitur bernomor kuning ===== */
+.lg-hero::before{background:radial-gradient(circle at 92% 0%,rgba(58,64,150,.55),transparent 42%),radial-gradient(circle at 0% 100%,rgba(40,44,110,.6),transparent 40%)}
+.lg-brand small{color:#C9CCEA;font-weight:600}
+.lg-live{position:relative;align-self:flex-start;display:inline-flex;align-items:center;gap:8px;background:rgba(59,170,74,.18);color:#9BE3A6;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:700;margin-top:6px}
+.lg-live .dot{width:9px;height:9px;border-radius:50%;background:var(--leaf);animation:live 1.8s ease-out infinite}
+@keyframes live{0%{box-shadow:0 0 0 0 rgba(59,170,74,.6)}100%{box-shadow:0 0 0 10px rgba(59,170,74,0)}}
+.lg-hero h1 em{color:var(--simba-yellow)}
+.lg-ss{height:300px;box-shadow:0 30px 60px rgba(0,0,0,.3);position:relative}
+.lg-feats{border-top:1px solid rgba(255,255,255,.16);border-bottom:1px solid rgba(255,255,255,.16);padding:16px 0;gap:26px}
+.lg-feat b{color:var(--simba-yellow);font-size:14.5px;margin:0 0 6px}
+.lg-feat p{color:#E3E5F6;font-size:13.5px;line-height:21px}
+.lg-feat{animation:featin .7s cubic-bezier(.2,.8,.2,1) backwards}.lg-feat:nth-child(2){animation-delay:.15s}.lg-feat:nth-child(3){animation-delay:.3s}
+@keyframes featin{from{opacity:0;transform:translateY(14px)}}
+.lg-eyebrow{color:#D93642}
+.lg-tab.on{background:var(--navy-ink)}
+@media (prefers-reduced-motion:reduce){.lg-live .dot,.lg-feat{animation:none}}
+@media (max-width:767px){.lg-ss{height:170px}.lg-ss .ss-cap{display:none}.lg-live{font-size:11px}}

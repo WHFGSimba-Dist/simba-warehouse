@@ -56,3 +56,5 @@
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
 }
+/* v1.3 palet (mockup disetujui): Navy · Merah SIMBA · Kuning Simba · Hijau daun logo */
+:root{--simba-yellow:#FFC531;--simba-yellow-tint:#FFF3D1;--simba-yellow-ink:#8A5B00;--leaf:#3BAA4A;--leaf-tint:#EAF6EC;--leaf-ink:#24753A;--navy-ink:#14163A;--grad-panel:linear-gradient(160deg,#14163A 0%,#1C1F52 70%,#232766 100%)}

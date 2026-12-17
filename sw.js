@@ -4,7 +4,7 @@ const CACHE = 'simba-shell-' + VERSION;
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/tokens.css', 'css/app.css', 'css/login.css', 'css/ops.css', 'js/ops.js',
   'js/app.js', 'js/config.js', 'js/api.js', 'js/store.js', 'js/router.js', 'js/menu.js',
-  'js/ui/dom.js', 'js/ui/icons.js', 'js/ui/feedback.js', 'js/ui/shell.js', 'js/ui/list.js', 'js/ui/form.js', 'js/ui/chart.js',
+  'js/ui/dom.js', 'js/ui/art.js', 'js/ui/icons.js', 'js/ui/feedback.js', 'js/ui/shell.js', 'js/ui/list.js', 'js/ui/form.js', 'js/ui/chart.js',
   'assets/illustrations/gudang.svg', 'assets/illustrations/karton.svg', 'assets/illustrations/truk.svg',
   'assets/logo/simba-logo.webp', 'assets/logo/combiphar-logo.webp', 'assets/icons/icon-192.png',
   'assets/fonts/plus-jakarta-sans-latin-500-normal.woff2', 'assets/fonts/plus-jakarta-sans-latin-600-normal.woff2',

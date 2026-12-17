@@ -466,3 +466,33 @@ html:has(.actbar.sticky),.content:has(.actbar.sticky),.main:has(.actbar.sticky){
 .pfilter .field{min-width:0}.pfilter .input,.pfilter .select{width:100%;min-width:0}
 @media (max-width:560px){.pfilter{grid-template-columns:1fr}.pfilter .field:nth-child(-n+2){grid-column:auto}}
 .dtable.mt .c-vol .st{white-space:nowrap;font-size:10.5px;padding:2px 7px;margin-top:4px;display:inline-flex}
+/* ===== v1.3 Dashboard (mockup disetujui): kartu putih + slideshow 3D, ikon 3D ===== */
+.welcome{background:#fff;border:1px solid var(--border);box-shadow:0 6px 24px rgba(20,22,58,.06);grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);padding:14px 14px 14px 30px}
+.w-live{display:inline-flex;align-items:center;gap:8px;background:var(--leaf-tint);color:var(--leaf-ink);border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:700;margin-bottom:10px}
+.w-live .dot{width:8px;height:8px;border-radius:50%;background:var(--leaf);animation:live 1.8s ease-out infinite}
+@keyframes live{0%{box-shadow:0 0 0 0 rgba(59,170,74,.6)}100%{box-shadow:0 0 0 10px rgba(59,170,74,0)}}
+.welcome h2{font-size:34px;line-height:42px}
+.w-name{position:relative;display:inline-block}
+.w-swoosh{position:absolute;left:0;bottom:-10px;width:100%;height:14px;overflow:visible}
+.w-swoosh path{fill:none;stroke:var(--simba-yellow);stroke-width:5;stroke-linecap:round;stroke-dasharray:240;animation:draw 1.2s cubic-bezier(.2,.8,.2,1) .4s backwards}
+@keyframes draw{from{stroke-dashoffset:240}}
+.welcome p{margin-top:14px;color:var(--muted)}
+.w-ss{height:290px}
+.kx-i.pic{background:#F5F6FA!important;overflow:visible}
+.kx-i.pic img{width:84%;height:84%;object-fit:contain;transition:transform .25s}
+.kx .kx-i.pic img{animation:artfloat 6s ease-in-out infinite}
+.ql .kx-i.pic{width:56px;height:48px;border-radius:12px}
+.ql:hover .kx-i.pic img{transform:translateY(-4px) rotate(-4deg)}
+.ql.tone-blue .kx-i.pic{background:#EEF0FF!important}.ql.tone-green .kx-i.pic{background:#E9F8F5!important}.ql.tone-purple .kx-i.pic{background:#FFF6E6!important}.ql.tone-red .kx-i.pic{background:#FDECEE!important}
+.ql.tone-blue,.ql.tone-green,.ql.tone-purple,.ql.tone-red{background:#fff}
+@media (prefers-reduced-motion:reduce){.w-live .dot,.w-swoosh path,.kx .kx-i.pic img{animation:none}}
+@media (max-width:1100px){.welcome{grid-template-columns:1fr}.w-ss{height:240px}}
+@media (max-width:767px){.welcome{padding:16px 12px 12px}.welcome h2{font-size:24px;line-height:30px}.w-ss{height:170px;margin-top:10px}.w-ss .ss-cap{display:none}.ql .kx-i.pic{width:48px;height:42px}}
+/* v1.3 Konfirmasi Data di baris (tanpa pop-up) */
+.ic-box{display:flex;flex-direction:column;gap:6px;min-width:0}
+.ic-box small{font-size:11.5px;color:var(--simba-yellow-ink);font-weight:700;overflow-wrap:anywhere}
+.ic-box .select.sm{min-height:36px;font-size:12.5px;padding:0 8px;border-color:#F0C55A;background-color:#FFFBEF;width:100%}
+.ic-box .btn{min-height:38px}
+.c-act:has(.ic-box){align-items:flex-start}.ic-box{flex:1 1 auto;width:0;min-width:120px}
+.ic-box small{white-space:normal;line-height:15px}
+.ic-box small{text-align:left}

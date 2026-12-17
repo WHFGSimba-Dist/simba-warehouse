@@ -1,10 +1,12 @@
 // Inbound: Receiving (form terpadu STFG_INTEGRATED), Riwayat & Detail Receiving, Update TO, Putaway, Special/Export (§7–9).
+import { art } from '../ui/art.js';
 import { h, fill, add, fmtDate, fmtDateTime, fmtNum, debounce } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { call } from '../api.js';
 import { session } from '../store.js';
 import { dataList, pager, searchBox } from '../ui/list.js';
 import { dialog, toast, confirmBox, busy, skeletonRows, emptyState } from '../ui/feedback.js';
+const PIC = {'receive': 'ic_receiving', 'box': 'karton', 'putaway': 'rak', 'alert': 'forklift'}; // v1.3: ikon KPI 3D
 
 const TO = { PENDING: ['Pending', 'st-WAITING'], AVAILABLE: ['Available', 'st-DONE'], 'NO TO REQUIRED': ['No TO Required', 'st-REGISTERED'] };
 const COND = { GOOD: 'Good', HOLD: 'Hold', DAMAGED: 'Damaged' };
@@ -245,7 +247,7 @@ function receivingList(ctx) {
     P.has('receiving.write') ? h('a', { class: 'btn btn-primary', href: '#/receiving/baru' }, icon('plus'), 'Receiving Baru') : null),
   h('div', { class: 'toolbar' }, searchBox('Cari ID, produk, batch, TO, operator…', debounce((v) => { st.q = v; st.page = 1; load(); }, 300)), h('div', { class: 'drange' }, from, h('span', null, '–'), to)),
   kpis, h('div', { style: { marginBottom: '12px' } }, chips), box, pg);
-  const kx = (label, value, sub, ic, tone) => h('div', { class: 'kx tone-' + tone }, h('span', { class: 'kx-i' }, icon(ic, null, { duo: true })), h('div', { class: 'kx-t' }, h('span', { class: 'k' }, label), h('b', { class: 'v' }, value), sub ? h('small', null, sub) : null));
+  const kx = (label, value, sub, ic, tone) => h('div', { class: 'kx tone-' + tone }, h('span', { class: 'kx-i' + (PIC[ic] ? ' pic' : '') }, PIC[ic] ? h('img', { src: art(PIC[ic]), alt: '', loading: 'lazy' }) : icon(ic, null, { duo: true })), h('div', { class: 'kx-t' }, h('span', { class: 'k' }, label), h('b', { class: 'v' }, value), sub ? h('small', null, sub) : null));
   const prog = (a, q) => { const p = q > 0 ? Math.min(100, Math.round(a / q * 100)) : 0; return h('div', { class: 'qprog', title: fmtNum(a) + ' dari ' + fmtNum(q) + ' CTN sudah di Bin' }, h('span', { class: 'bar' }, h('i', { style: { width: p + '%' } })), h('small', null, p + '%')); };
   async function load() {
     if (!box.firstChild) fill(box, h('div', { class: 'card' }, skeletonRows(5)));

@@ -98,7 +98,20 @@ export async function navigate() {
   if (!(r.public || r.bare)) clear(mountEl);
   const ctx = { params, query, path, el: mountEl, setTitle, boot, route: r };
   cleanup = (await mod.render(ctx)) || null;
-  if (!(r.public || r.bare)) { window.scrollTo(0, 0); }
+  if (!(r.public || r.bare)) { decorateHead(mountEl, path); window.scrollTo(0, 0); }
+}
+
+// v1.3: gambar 3D di kepala halaman (dekoratif) sesuai menu; detail/sub-halaman memakai gambar induknya
+const HEAD_ART = { '/planning': 'rute', '/monitoring': 'ic_delivery', '/registrasi': 'checklist', '/tugas-checker': 'petugas', '/c/tugas': 'petugas', '/c/antrean': 'ic_loading', '/c/handover': 'petugas2',
+  '/loading': 'dock', '/loading-complete': 'ic_picking', '/spb': 'checklist', '/release': 'truk_dist', '/receiving/baru': 'scan_check', '/receiving': 'ic_receiving', '/putaway': 'forklift',
+  '/inapan': 'ic_inapan', '/inapan/container': 'kontainer', '/p/kendaraan': 'truk_dist', '/p/kontainer': 'kontainer_simba', '/master': 'rak', '/master/pengajuan': 'checklist', '/master/impor': 'karton',
+  '/reports': 'monitor', '/audit': 'checklist', '/users': 'petugas2', '/akun-ekspedisi': 'truk_kota', '/status-sistem': 'monitor', '/settings': 'ic_warehouse', '/akun': 'petugas2' };
+function decorateHead(el, path) {
+  const ph = el.querySelector('.page-head'); if (!ph || ph.querySelector('.ph-art')) return;
+  const key = Object.keys(HEAD_ART).filter((k) => path === k || path.startsWith(k + '/')).sort((a, b) => b.length - a.length)[0];
+  if (!key) return;
+  ph.classList.add('has-art');
+  ph.prepend(h('img', { class: 'ph-art art-float', src: 'assets/3d/' + HEAD_ART[key] + '.webp', alt: '', 'aria-hidden': 'true' }));
 }
 
 function forbidden() {
