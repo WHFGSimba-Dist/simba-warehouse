@@ -6,7 +6,8 @@ import { swr } from '../store.js';
 import { dataList } from '../ui/list.js';
 import { busy, toast, emptyState } from '../ui/feedback.js';
 
-const TYPES = [['product', 'Produk'], ['expedition', 'Ekspedisi'], ['vehicle_capacity', 'Kapasitas Kendaraan'], ['destination', 'Tujuan'], ['bin', 'Bin'], ['employee', 'Karyawan'], ['tariff', 'Tarif Inapan']];
+// Disederhanakan jadi 4 kategori (Master Prompt Final §13). Ekspedisi mencakup tipe kendaraan & kubikasi dalam satu template.
+const TYPES = [['product', 'Produk'], ['expedition_fleet', 'Ekspedisi (+ Tipe & Kubikasi Kendaraan)'], ['bin', 'Bin'], ['tariff', 'Tarif Inapan']];
 const STATUS = { NEW: ['Baru', 'ok'], CHANGED: ['Berubah', 'violet'], SAME: ['Sama', 'off'], ERROR: ['Error', 'bad'] };
 
 function loadScript(src, globalName) {

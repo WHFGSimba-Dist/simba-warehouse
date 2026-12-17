@@ -375,3 +375,94 @@ a.kx:hover{transform:translateY(-2px);box-shadow:var(--shadow-2)}
   .mcard .c-act{justify-content:stretch}.mcard .c-act>.btn{flex:1}
   .bulkbar{top:62px}
 }
+
+/* ===================== Master Prompt Final (17 Des 2026) ===================== */
+/* Welcome hero */
+.welcome{position:relative;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;align-items:center;border-radius:var(--r-2xl);padding:26px 28px;margin-bottom:14px;overflow:hidden;
+  background:radial-gradient(circle at 85% 30%,rgba(255,255,255,.9),transparent 45%),linear-gradient(120deg,var(--t-lavender) 0%,#F4F1FD 45%,var(--t-powder) 100%);border:1px solid #E4DCF7;animation:rise .45s var(--ease) both}
+.welcome h2{font-size:30px;line-height:36px;font-weight:800;color:var(--ink-strong);letter-spacing:-.6px}
+.welcome .wave{display:inline-block;transform-origin:70% 70%;animation:wave 2.4s ease-in-out 1}
+@keyframes wave{10%,30%{transform:rotate(14deg)}20%{transform:rotate(-8deg)}40%,100%{transform:rotate(0)}}
+.welcome p{color:var(--ink);font-size:14.5px;line-height:22px;margin:6px 0 12px;max-width:520px}
+.w-date{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--border);border-radius:12px;padding:7px 12px;font-weight:700;font-size:13px;color:var(--ink-strong);box-shadow:var(--shadow-1)}
+.w-date svg{width:16px;height:16px;color:var(--c-purple)}
+.welcome .w-t>.muted{display:block;margin-top:6px}
+.hero-hl{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.hero-hl .hl{display:inline-flex;align-items:baseline;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.75);border:1px solid var(--border);font-size:12.5px;color:var(--ink);transition:transform var(--t-fast)}
+.hero-hl .hl:hover{transform:translateY(-1px)}
+.hero-hl .hl b{font-size:15px;color:var(--ink-strong)}
+.w-scene{position:relative;height:200px}
+.w-scene img{position:absolute;filter:drop-shadow(0 10px 14px rgba(32,41,87,.14))}
+.w-g{width:62%;right:8%;top:0}
+.w-k{width:34%;left:0;top:28%;opacity:.95}
+.w-t1{width:36%;left:12%;bottom:0;animation:drive 7s ease-in-out infinite}
+.w-f{width:22%;right:0;bottom:2%;animation:bob 3.2s ease-in-out infinite}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.qlinks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.ql{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:var(--r-xl);background:#fff;border:1px solid var(--border);color:inherit;box-shadow:var(--shadow-1);transition:transform var(--t-fast),box-shadow var(--t-fast);animation:rise .45s var(--ease) both}
+.ql:nth-child(2){animation-delay:.05s}.ql:nth-child(3){animation-delay:.1s}.ql:nth-child(4){animation-delay:.15s}
+.ql:hover{transform:translateY(-2px);box-shadow:var(--shadow-2)}
+.ql .t{display:flex;flex-direction:column;min-width:0;flex:1}
+.ql b{font-size:14.5px;color:var(--ink-strong)}
+.ql small{font-size:12px;color:var(--muted)}
+.ql .ar{width:18px;height:18px;color:var(--muted);transition:transform var(--t-fast)}
+.ql:hover .ar{transform:translateX(3px)}
+.ql.tone-blue{background:linear-gradient(135deg,#fff 60%,var(--t-powder))}.ql.tone-green{background:linear-gradient(135deg,#fff 60%,var(--t-mint))}
+.ql.tone-purple{background:linear-gradient(135deg,#fff 60%,var(--t-lavender))}.ql.tone-red{background:linear-gradient(135deg,#fff 60%,var(--t-blush))}
+.hl.tone-yellow b{color:#8A5A00}.hl.tone-orange b{color:var(--c-orange)}.hl.tone-blue b{color:var(--c-blue)}
+@media (max-width:1100px){.welcome{grid-template-columns:1fr 280px}.qlinks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:767px){
+  .welcome{grid-template-columns:1fr;padding:18px 16px 0;gap:0}
+  .welcome h2{font-size:22px;line-height:28px}.welcome p{font-size:13px;line-height:19px;margin:4px 0 10px}
+  .w-scene{height:120px;margin:0 -8px}.w-k{display:none}.w-g{width:52%;right:4%}.w-t1{width:40%;left:4%}.w-f{width:22%}
+  .qlinks{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .ql{flex-direction:column;text-align:center;padding:10px 4px;gap:6px}.ql .t small,.ql .ar{display:none}.ql b{font-size:11.5px;line-height:14px}
+  .ql .kx-i{width:40px;height:40px}
+}
+/* transisi halaman, entri grafik, perubahan status */
+.content>*{animation:pagein .28s var(--ease) backwards} /* backwards: setelah selesai tidak ada transform tersisa, agar elemen position:fixed (footer aksi, menu ⋯) tetap mengacu ke layar */
+@keyframes pagein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.chart polyline{stroke-dasharray:1600;stroke-dashoffset:1600;animation:drawline 1.1s var(--ease) .1s forwards}
+@keyframes drawline{to{stroke-dashoffset:0}}
+.chart .ch-bar{transform-box:fill-box;transform-origin:bottom;animation:growbar .6s var(--ease) both}
+@keyframes growbar{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.ch-hr .fill{animation:growx .7s var(--ease) both;transform-origin:left}
+@keyframes growx{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.flash{animation:flash 1.4s ease}
+@keyframes flash{0%{background:var(--t-mint)}100%{background:transparent}}
+.kx,.ql,.mtab,.btn{will-change:auto}
+@media (prefers-reduced-motion:reduce){.welcome,.ql,.content>*,.chart polyline,.chart .ch-bar,.ch-hr .fill,.w-t1,.w-f,.flash,.welcome .wave{animation:none!important;stroke-dashoffset:0!important}}
+/* Delivery Planning v2 */
+.pfilter{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 2fr;gap:12px;margin-bottom:14px;align-items:end}
+.pfilter .field>span{font-size:12px;font-weight:700;color:var(--muted)}
+.pfilter .search{position:relative}.pfilter .search svg{position:absolute;left:12px;top:13px;width:20px;height:20px;color:var(--muted)}.pfilter .search .input{padding-left:40px}
+.card.pad-t{margin-top:14px;overflow:hidden}
+.sec-in{padding:16px 18px 10px;display:flex;flex-direction:column;gap:2px}
+.sec-in b{font-size:15px;color:var(--ink-strong)}.sec-in small{font-size:12px;color:var(--muted)}
+.sec-in .ttl{display:flex;align-items:center;gap:8px}.sec-in .ttl svg{width:18px;height:18px;color:#B45309}
+.card.warn-t{border-color:#F3D9A0;background:linear-gradient(180deg,var(--t-butter),#fff 60px)}
+.dtable.pva{min-width:1150px}.dtable.pva td{font-size:13px;vertical-align:top}
+.pct{font-weight:800;font-variant-numeric:tabular-nums}.pct.ok{color:var(--c-green)}.pct.mid{color:#B45309}.pct.no{color:var(--muted)}
+.btn.sm{min-height:32px;padding:0 10px;font-size:12px}
+.field.combo .err{color:var(--danger);font-size:12px;font-weight:600}
+.field.combo em.req{color:var(--danger);font-style:normal}
+@media (max-width:900px){.pfilter{grid-template-columns:1fr 1fr}.pfilter .grow{grid-column:1/-1}}
+/* Kontak driver */
+.contact{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}
+.contact a{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;border-radius:999px;font-weight:700;font-size:12.5px;border:1px solid var(--border);background:#fff;color:var(--ink-strong)}
+.contact a.wa{background:#E7F8EE;border-color:#BFE8CF;color:#11743B}
+.contact a.tel{background:var(--t-powder);border-color:#C9DAFB;color:var(--c-blue)}
+.contact a svg{width:15px;height:15px}
+.card.warn-t .dtable td.mono,.dtable.pva td.mono{font-family:inherit;white-space:nowrap;font-variant-numeric:tabular-nums}
+.card.warn-t .dtable a.plate{white-space:nowrap}
+.dtable.mt td .pill,.dtable.mt td .flag{white-space:nowrap;word-break:normal;overflow-wrap:normal;font-size:11px;border-radius:999px;padding:2px 8px}
+/* Tombol/isian tidak tertutup footer aksi yang lengket saat di-scroll otomatis (fokus keyboard / scrollIntoView) */
+html:has(.actbar.sticky),.content:has(.actbar.sticky),.main:has(.actbar.sticky){scroll-padding-bottom:96px}
+/* Progres Putaway (Receiving) */
+.qprog{display:flex;align-items:center;gap:8px;min-width:110px}
+.qprog .bar{flex:1;height:8px;border-radius:99px;background:var(--surface-2,#EEF1F6);overflow:hidden}
+.qprog .bar i{display:block;height:100%;border-radius:99px;background:var(--c-green,#16A34A);animation:growx .7s var(--ease) backwards;transform-origin:left}
+.qprog small{font-weight:800;font-variant-numeric:tabular-nums;min-width:36px;text-align:right}
+.pfilter .field{min-width:0}.pfilter .input,.pfilter .select{width:100%;min-width:0}
+@media (max-width:560px){.pfilter{grid-template-columns:1fr}.pfilter .field:nth-child(-n+2){grid-column:auto}}
+.dtable.mt .c-vol .st{white-space:nowrap;font-size:10.5px;padding:2px 7px;margin-top:4px;display:inline-flex}

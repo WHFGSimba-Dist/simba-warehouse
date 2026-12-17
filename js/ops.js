@@ -259,3 +259,25 @@ function localNow() {
   return d.toISOString().slice(0, 16);
 }
 export { fmtDateTime, fmtDuration };
+
+/**
+ * Kontak driver: tombol Telepon (tel:) & WhatsApp (wa.me). Nomor sumber tidak diubah; hanya dinormalisasi untuk tautan.
+ * 08xx / 8xx / +62xx / 62xx → 62xx. Nomor kosong atau tidak wajar (<9 atau >15 digit) → tanpa tombol.
+ */
+export function waNumber(raw) {
+  let d = String(raw || '').replace(/[^0-9+]/g, '');
+  if (d.startsWith('+')) d = d.slice(1);
+  d = d.replace(/\D/g, '');
+  if (d.startsWith('0')) d = '62' + d.slice(1);
+  else if (d.startsWith('8')) d = '62' + d;
+  return /^62\d{8,13}$/.test(d) ? d : '';
+}
+export function driverContact(phone, name) {
+  if (!phone) return h('span', { class: 'muted' }, '—');
+  const n = waNumber(phone);
+  if (!n) return h('span', { class: 'mono' }, phone);
+  const msg = encodeURIComponent('Halo' + (name ? ' ' + name : '') + ', dari Gudang SIMBA.');
+  return h('span', { class: 'contact' }, h('span', { class: 'mono' }, phone),
+    h('a', { class: 'tel', href: 'tel:+' + n, 'aria-label': 'Telepon ' + phone }, icon('phone'), 'Telepon'),
+    h('a', { class: 'wa', href: 'https://wa.me/' + n + '?text=' + msg, target: '_blank', rel: 'noopener', 'aria-label': 'WhatsApp ' + phone }, icon('chat'), 'WhatsApp'));
+}

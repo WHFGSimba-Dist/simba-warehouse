@@ -7,7 +7,7 @@ import { session } from '../store.js';
 import { dataList, pager, searchBox } from '../ui/list.js';
 import { buildForm } from '../ui/form.js';
 import { dialog, toast, confirmBox, busy, skeletonRows, emptyState } from '../ui/feedback.js';
-import { truckMini } from '../ops.js';
+import { truckMini, driverContact } from '../ops.js';
 
 const ST = {
   'DALAM PERJALANAN': 'TRAVEL', 'TIBA DI LOKASI': 'SITE', 'SELESAI BONGKAR': 'DONE',
@@ -179,7 +179,7 @@ function inapanDetail(ctx) {
       h('div', { class: 'card pad', style: { display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '14px' } },
         h('div', { class: 'vhead' }, h('span', { class: 'plate' }, r.plate_no), pill(r.overall_status), r.total > 1 ? h('span', { class: 'st st-MULTI' }, 'MULTI-DROP') : null, r.is_manual ? h('span', { class: 'pill' }, 'Manual') : null),
         kv([
-          ['Ekspedisi', r.expedition_name], ['Kategori', r.vehicle_category === 'CONTAINER' ? 'Container' : 'Truck'], ['Tipe Kendaraan', r.vehicle_type],
+          ['Ekspedisi', r.expedition_name], ['Driver', h('span', null, r.driver_name ? h('b', { style: { marginRight: '8px' } }, r.driver_name) : null, driverContact(r.driver_phone, r.driver_name))], ['Kategori', r.vehicle_category === 'CONTAINER' ? 'Container' : 'Truck'], ['Tipe Kendaraan', r.vehicle_type],
           r.container_no ? ['Nomor Kontainer', r.container_no] : null, ['Waktu Release', fmtDateTime(r.released_at)],
           r.standalone_container ? ['Kapal Sandar', r.vessel_arrived_at ? fmtDateTime(r.vessel_arrived_at) : '—'] : null,
           ['Total Inap', days(r.total_inap_days)], r.total_cost !== undefined ? ['Total Biaya', rupiah(r.total_cost)] : null,

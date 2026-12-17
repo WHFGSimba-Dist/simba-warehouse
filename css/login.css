@@ -74,6 +74,11 @@
 .lg-tab{cursor:pointer;border:0;background:transparent;font:inherit}
 .lg-btn2{cursor:pointer;width:100%}
 .lg-btn2:disabled{opacity:.6;cursor:wait}
+/* Tombol utama "Masuk" = SIMBA Red; tombol portal ekspedisi tetap */
+.lg-btn2.lg-btn-main{background:#D93642;color:#fff;box-shadow:0 6px 16px rgba(217,54,66,.28);transition:background var(--t-fast),transform var(--t-fast),box-shadow var(--t-fast)}
+.lg-btn2.lg-btn-main:hover{background:#BE2C37;box-shadow:0 8px 20px rgba(217,54,66,.34)}
+.lg-btn2.lg-btn-main:active{transform:translateY(1px) scale(.99);background:#A9252F}
+.lg-btn2.lg-btn-main:disabled{background:#E8959B;box-shadow:none;opacity:1}
 .lg-err{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:var(--st-cancelled-bg);color:var(--st-cancelled-fg);font-size:13px;font-weight:700}
 .lg-err svg{width:18px;height:18px;flex:none;margin-top:1px}
 .lg-gsi{display:flex;justify-content:center;min-height:44px}

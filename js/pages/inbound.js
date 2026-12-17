@@ -237,18 +237,25 @@ function receivingForm(ctx, existing, onDone) {
 function receivingList(ctx) {
   const P = perms();
   const st = { from: daysAgo(6), to: todayWib(), toStatus: '', q: '', page: 1 };
-  const chips = h('div', { class: 'chips' }), box = h('div'), pg = h('div');
+  const chips = h('div', { class: 'chips' }), box = h('div'), pg = h('div'), kpis = h('div', { class: 'kx-row' });
   const from = h('input', { class: 'input', type: 'date', value: st.from, 'aria-label': 'Dari tanggal', onchange: (e) => { st.from = e.target.value; st.page = 1; load(); } });
   const to = h('input', { class: 'input', type: 'date', value: st.to, 'aria-label': 'Sampai tanggal', onchange: (e) => { st.to = e.target.value; st.page = 1; load(); } });
   ctx.el.append(head('Riwayat Receiving', 'Penerimaan barang STFG beserta TO dan alokasi Bin.',
     P.has('report.export') ? h('button', { class: 'btn btn-outline', type: 'button', onclick: () => exportDialog(st) }, icon('download'), 'Export Excel') : null,
     P.has('receiving.write') ? h('a', { class: 'btn btn-primary', href: '#/receiving/baru' }, icon('plus'), 'Receiving Baru') : null),
   h('div', { class: 'toolbar' }, searchBox('Cari ID, produk, batch, TO, operator…', debounce((v) => { st.q = v; st.page = 1; load(); }, 300)), h('div', { class: 'drange' }, from, h('span', null, '–'), to)),
-  h('div', { style: { marginBottom: '12px' } }, chips), box, pg);
+  kpis, h('div', { style: { marginBottom: '12px' } }, chips), box, pg);
+  const kx = (label, value, sub, ic, tone) => h('div', { class: 'kx tone-' + tone }, h('span', { class: 'kx-i' }, icon(ic, null, { duo: true })), h('div', { class: 'kx-t' }, h('span', { class: 'k' }, label), h('b', { class: 'v' }, value), sub ? h('small', null, sub) : null));
+  const prog = (a, q) => { const p = q > 0 ? Math.min(100, Math.round(a / q * 100)) : 0; return h('div', { class: 'qprog', title: fmtNum(a) + ' dari ' + fmtNum(q) + ' CTN sudah di Bin' }, h('span', { class: 'bar' }, h('i', { style: { width: p + '%' } })), h('small', null, p + '%')); };
   async function load() {
     if (!box.firstChild) fill(box, h('div', { class: 'card' }, skeletonRows(5)));
     let d;
     try { d = await call('receiving.list', { dateFrom: st.from, dateTo: st.to, toStatus: st.toStatus, q: st.q, page: st.page, pageSize: 30 }); } catch (e) { failBox(box, e); return; }
+    const s = d.summary;
+    if (s) fill(kpis, kx('Dokumen Receiving', fmtNum(s.docs), fmtNum(s.lines) + ' baris produk', 'receive', 'navy'),
+      kx('Jumlah Diterima', fmtNum(s.qty_received) + ' CTN', 'total pada rentang & filter ini', 'box', 'green'),
+      kx('Sudah Putaway (di Bin)', fmtNum(s.qty_putaway) + ' CTN', (s.qty_received ? Math.round(s.qty_putaway / s.qty_received * 100) : 0) + '% dari jumlah diterima', 'putaway', 'blue'),
+      kx('Menunggu Putaway', fmtNum(s.pending_putaway_docs) + ' dokumen', 'alokasi Bin belum lengkap', 'alert', s.pending_putaway_docs ? 'yellow' : 'purple'));
     fill(chips, [['', 'Semua']].concat(Object.keys(TO).map((k) => [k, TO[k][0]])).map(([k, l]) => h('button', { class: 'chip-f' + (st.toStatus === k ? ' on' : ''), type: 'button', onclick: () => { st.toStatus = k; st.page = 1; load(); } }, l + ' ' + (k ? d.counts[k] || 0 : d.counts.ALL))));
     fill(box, dataList({
       rows: d.rows,
@@ -258,10 +265,11 @@ function receivingList(ctx) {
         { label: 'Shift', key: 'shift' },
         { label: 'Produk', render: (r) => h('div', null, r.product_names.slice(0, 2).join(', '), r.product_names.length > 2 ? h('span', { class: 'muted' }, ' +' + (r.product_names.length - 2)) : null) },
         { label: 'Total Jumlah', render: (r) => fmtNum(r.total_qty) + ' CTN' },
+        { label: 'Progres Putaway', render: (r) => prog(r.qty_putaway || 0, r.total_qty) },
         { label: 'TO', render: (r) => h('div', null, toPill(r.to_status), r.to_number ? h('div', { class: 'mono', style: { fontSize: '12px' } }, r.to_number) : null) },
         { label: 'Operator', key: 'operator_name' }
       ],
-      card: (r) => ({ title: r.id, pill: toPill(r.to_status), lines: [fmtDate(r.receiving_date) + ' ' + r.receiving_time + ' · ' + r.shift, r.total_products + ' produk · ' + fmtNum(r.total_qty) + ' CTN', r.product_names.join(', '), 'Operator ' + r.operator_name + (r.to_number ? ' · TO ' + r.to_number : '')] }),
+      card: (r) => ({ title: r.id, pill: toPill(r.to_status), lines: [fmtDate(r.receiving_date) + ' ' + r.receiving_time + ' · ' + r.shift, r.total_products + ' produk · ' + fmtNum(r.total_qty) + ' CTN · Putaway ' + fmtNum(r.qty_putaway || 0) + ' CTN', r.product_names.join(', '), 'Operator ' + r.operator_name + (r.to_number ? ' · TO ' + r.to_number : '')] }),
       actions: (r) => [h('a', { class: 'btn btn-outline', href: '#/receiving/' + r.id }, 'Detail')],
       empty: emptyState({ title: 'Belum ada Receiving', text: 'Tidak ada penerimaan pada rentang tanggal ini.' })
     }));

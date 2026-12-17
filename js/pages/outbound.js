@@ -62,44 +62,107 @@ function registrasi(ctx) {
 }
 
 /* ---------- Delivery Planning ---------- */
+// Delivery Planning v2: Plan vs Actual GForm (Master Prompt Final §8). Satu baris rencana = satu kendaraan (aturan SIMBA).
+const CMP_ST = { SESUAI: ['Sesuai', 'st-COMPLETED'], VOLUME_KURANG: ['Volume kurang', 'st-PENDING'], BELUM_DATANG: ['Belum datang', 'st-REGISTERED'] };
+const pct = (n) => (Math.round(Number(n || 0) * 10) / 10).toLocaleString('id-ID') + '%';
 function planning(ctx) {
   const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
-  const st = { from: today, to: today };
+  const st = { from: today, to: today, q: '', status: '' };
   const canWrite = session.can('plan.write');
-  const from = h('input', { class: 'input', type: 'date', value: st.from, 'aria-label': 'Tanggal Mulai' }), to = h('input', { class: 'input', type: 'date', value: st.to, 'aria-label': 'Tanggal Selesai' });
-  const box = h('div'), cmp = h('div', { style: { marginBottom: '14px' } });
-  let exps = null;
-  ctx.el.append(head('Delivery Planning', 'Rencana kendaraan per tanggal. Satu baris = satu kendaraan rencana.', canWrite ? h('button', { class: 'btn btn-primary', type: 'button', onclick: () => edit(null) }, icon('plus'), 'Tambah Rencana') : null),
-    h('div', { class: 'toolbar' }, h('label', { class: 'field' }, h('span', null, 'Tanggal Mulai'), from), h('label', { class: 'field' }, h('span', null, 'Tanggal Selesai'), to)), cmp, box);
-  [from, to].forEach((i) => i.addEventListener('change', () => { st.from = from.value; st.to = to.value || from.value; load(); }));
+  const from = h('input', { class: 'input', type: 'date', value: st.from, 'aria-label': 'Dari tanggal' }), to = h('input', { class: 'input', type: 'date', value: st.to, 'aria-label': 'Sampai tanggal' });
+  const stSel = h('select', { class: 'select', 'aria-label': 'Status realisasi', onchange: (e) => { st.status = e.target.value; draw(); } },
+    h('option', { value: '' }, 'Semua Status'), Object.entries(CMP_ST).map(([k, [l]]) => h('option', { value: k }, l)));
+  const kpiBox = h('div', { class: 'kx-row five' }), tblBox = h('div', { class: 'card dlist' }, skeletonRows(5)), unBox = h('div', { class: 'card dlist' });
+  const tblTitle = h('b'), unTitle = h('b');
+  let exps = null, caps = null, data = null;
+  ctx.el.append(
+    head('Delivery Planning & Perbandingan Aktual GForm', 'Rencana keberangkatan armada dibandingkan otomatis dengan kedatangan aktual dari GForm. Satu baris rencana = satu kendaraan.', canWrite ? h('button', { class: 'btn btn-primary', type: 'button', onclick: () => edit(null) }, icon('plus'), 'Tambah Rencana') : null),
+    h('div', { class: 'card pad pfilter' }, h('label', { class: 'field' }, h('span', null, 'Dari Tanggal'), from), h('label', { class: 'field' }, h('span', null, 'Sampai Tanggal'), to),
+      h('label', { class: 'field' }, h('span', null, 'Status Realisasi'), stSel), h('label', { class: 'field grow' }, h('span', null, 'Cari Planning / No. Polisi'), searchBox('Tujuan, ekspedisi, tipe kendaraan, No. Polisi…', debounce((v) => { st.q = v.toUpperCase(); draw(); }, 200)))),
+    kpiBox,
+    h('div', { class: 'card pad-t' }, h('div', { class: 'sec-in' }, tblTitle, h('small', null, 'Setiap kendaraan GForm hanya dapat tertaut ke satu rencana. Tautan otomatis: tanggal, ekspedisi, dan tipe kendaraan sama.')), tblBox),
+    h('div', { class: 'card pad-t warn-t' }, h('div', { class: 'sec-in' }, h('span', { class: 'ttl' }, icon('alert'), unTitle), h('small', null, 'Kendaraan GForm pada rentang ini yang belum cocok ke rencana mana pun. Tinjau atau tautkan manual.')), unBox));
+  [from, to].forEach((i) => i.addEventListener('change', () => { st.from = from.value || today; st.to = to.value < st.from ? st.from : to.value; load(); }));
+  const kpi = (label, value, sub, ic, tone) => h('div', { class: 'kx tone-' + tone }, h('span', { class: 'kx-i' }, icon(ic, null, { duo: true })), h('div', { class: 'kx-t' }, h('span', { class: 'k' }, label), h('b', { class: 'v' }, value), sub ? h('small', null, sub) : null));
+  const hit = (r) => !st.q || [r.destination_text, r.expedition_name, r.vehicle_type, r.plate_no, r.vehicle && r.vehicle.plate_no].some((x) => String(x || '').toUpperCase().includes(st.q));
+  function draw() {
+    if (!data) return;
+    const s = data.summary;
+    fill(kpiBox, kpi('Total Unit Rencana', fmtNum(s.plan_units), fmtNum(s.plan_units) + ' baris planning', 'calendar', 'navy'),
+      kpi('Realisasi Unit (GForm)', fmtNum(s.actual_units), 'Sisa belum datang: ' + fmtNum(s.plan_units - s.actual_units) + ' unit', 'truck', 'green'),
+      kpi('Target Volume Rencana', fmtNum(s.plan_volume_m3) + ' m³', 'dari input planning', 'cube', 'purple'),
+      kpi('Aktual Volume & Capaian', fmtNum(s.actual_volume_m3) + ' m³', pct(s.achievement_pct) + ' terealisasi', 'chart', 'blue'),
+      kpi('Kedatangan Non-Planning', fmtNum(s.unplanned), 'kendaraan GForm belum tertaut', 'alert', 'yellow'));
+    const rows = data.plans.filter((r) => (!st.status || r.compare_status === st.status) && hit(r));
+    fill(tblTitle, 'Daftar Delivery Planning vs Aktual GForm (' + rows.length + ')');
+    const veh = (r) => r.vehicle ? h('div', { class: 'c-plate' }, h('a', { class: 'plate', href: '#/monitoring/' + r.vehicle.id }, r.vehicle.plate_no), h('small', null, (r.match === 'MANUAL' ? 'Tautan manual · ' : 'Cocok otomatis · ') + r.vehicle.status)) : h('span', { class: 'muted' }, '—');
+    const acts = (r) => canWrite ? h('div', { class: 'c-act' }, h('button', { class: 'btn btn-outline sm', type: 'button', onclick: () => edit(r) }, 'Ubah'),
+      r.match === 'MANUAL' ? h('button', { class: 'btn btn-ghost sm', type: 'button', onclick: () => unlink(r.vehicle) }, 'Lepas') : null) : null;
+    fill(tblBox, rows.length ? h('div', { class: 'tscroll' }, h('table', { class: 'dtable pva' },
+      h('thead', null, h('tr', null, ['Tanggal', 'Tujuan', 'Ekspedisi & Tipe', 'Plan Unit', 'Aktual Unit', 'Sisa', 'Plan Vol (m³)', 'Aktual Vol (m³)', '% Capaian', 'Status', 'Kendaraan GForm', 'Aksi'].map((x, i) => h('th', { class: i >= 3 && i <= 8 ? 'num' : null }, x)))),
+      h('tbody', null, rows.map((r) => h('tr', null, h('td', { class: 'mono' }, r.planning_date), h('td', null, h('b', null, r.destination_text), r.planned_qty ? h('small', { class: 'muted', style: { display: 'block' } }, 'Jumlah rencana (barang): ' + fmtNum(r.planned_qty)) : null),
+        h('td', null, h('b', null, r.expedition_name), h('small', { class: 'muted', style: { display: 'block' } }, r.vehicle_type)),
+        h('td', { class: 'num' }, r.plan_units), h('td', { class: 'num' }, r.actual_units), h('td', { class: 'num' }, r.remaining_units),
+        h('td', { class: 'num' }, fmtNum(r.planned_volume_m3)), h('td', { class: 'num' }, r.vehicle ? fmtNum(r.actual_volume_m3) : '—'),
+        h('td', { class: 'num' }, h('span', { class: 'pct ' + (r.achievement_pct >= 100 ? 'ok' : r.achievement_pct > 0 ? 'mid' : 'no') }, pct(r.achievement_pct))),
+        h('td', null, h('span', { class: 'st ' + CMP_ST[r.compare_status][1] }, CMP_ST[r.compare_status][0])), h('td', null, veh(r)), h('td', null, acts(r)))))))
+      : emptyState({ title: 'Belum ada Delivery Planning', text: 'Belum ada rencana pada rentang tanggal yang dipilih.', ill: 'truk' }));
+    const un = data.unplanned.filter(hit);
+    fill(unTitle, 'Kedatangan GForm Tidak Terencana (' + un.length + ')');
+    fill(unBox, un.length ? h('div', { class: 'tscroll' }, h('table', { class: 'dtable' },
+      h('thead', null, h('tr', null, ['Tanggal & Jam', 'No. Polisi', 'Ekspedisi', 'Tipe Kendaraan', 'Tujuan', 'Volume Aktual', 'Status', 'Tindakan'].map((x) => h('th', null, x)))),
+      h('tbody', null, un.map((v) => h('tr', null, h('td', { class: 'mono' }, fmtDateTime(v.arrived_at || v.registered_at)), h('td', null, h('a', { class: 'plate', href: '#/monitoring/' + v.id }, v.plate_no)),
+        h('td', null, v.expedition_name || '—'), h('td', null, v.vehicle_type || '—'), h('td', null, v.destination_text || '—'), h('td', null, v.volume_actual_m3 != null && v.volume_actual_m3 !== '' ? fmtNum(v.volume_actual_m3) + ' m³' : '—'), h('td', null, statusPill(v.status)),
+        h('td', null, canWrite ? h('button', { class: 'btn btn-outline sm', type: 'button', onclick: () => link(v) }, icon('plus'), 'Tautkan') : '—'))))))
+      : h('div', { class: 'note', style: { margin: '12px' } }, icon('check'), h('span', null, 'Semua kedatangan GForm pada rentang ini sudah terhubung ke Delivery Planning.')));
+  }
   async function load() {
-    await loadInto(box, async () => {
-      const [list, c] = await Promise.all([call('plan.list', { dateFrom: st.from, dateTo: st.to }), call('plan.compare', { dateFrom: st.from, dateTo: st.to })]);
-      fill(cmp, h('div', { class: 'kpis' }, h('div', { class: 'kpi' }, h('b', null, String(c.rows.reduce((a, r) => a + r.planned_vehicles, 0))), h('span', null, 'Kendaraan Rencana')),
-        h('div', { class: 'kpi' }, h('b', null, String(c.rows.reduce((a, r) => a + r.actual_vehicles, 0))), h('span', null, 'Kendaraan Aktual')),
-        h('div', { class: 'kpi' }, h('b', null, fmtNum(Math.round(c.rows.reduce((a, r) => a + r.planned_volume_m3, 0)))), h('span', null, 'Volume Rencana (m³)')),
-        h('div', { class: 'kpi' }, h('b', null, fmtNum(Math.round(c.rows.reduce((a, r) => a + r.actual_volume_m3, 0)))), h('span', null, 'Volume Aktual (m³)'))));
-      fill(box, dataList({
-        rows: list.rows,
-        columns: [{ label: 'Tanggal Pengiriman', render: (r) => h('span', { class: 'mono' }, r.planning_date) }, { label: 'Tujuan', render: (r) => h('b', null, r.destination_text) }, { label: 'Nama Ekspedisi', key: 'expedition_name' }, { label: 'Tipe Kendaraan', key: 'vehicle_type' },
-          { label: 'Jumlah Rencana', render: (r) => fmtNum(r.planned_qty) }, { label: 'Volume Rencana (m³)', render: (r) => fmtNum(r.planned_volume_m3) }, { label: 'Jenis Pengiriman', key: 'delivery_type' }],
-        card: (r) => ({ title: r.destination_text, pill: h('span', { class: 'pill info' }, r.delivery_type), lines: [r.planning_date + ' · ' + r.expedition_name, r.vehicle_type + (r.planned_volume_m3 ? ' · ' + r.planned_volume_m3 + ' m³' : '')] }),
-        actions: canWrite ? (r, m) => [h('button', { class: 'btn btn-outline', type: 'button', onclick: () => edit(r) }, icon('edit'), m ? 'Ubah' : null)] : null,
-        empty: emptyState({ title: 'Belum ada rencana', text: 'Tambah rencana untuk tanggal ini.' })
-      }));
-    });
+    fill(tblBox, skeletonRows(5));
+    try { data = await call('plan.compare', { dateFrom: st.from, dateTo: st.to }); draw(); } catch (e) { fill(tblBox, emptyState({ title: 'Gagal memuat', text: e.message })); }
+  }
+  function link(v) {
+    const free = data.plans.filter((r) => !r.vehicle || r.match === 'AUTO');
+    if (!free.length) { toast('Tidak ada rencana yang bisa ditautkan pada rentang ini. Tambah rencana dulu.', 'warn'); return; }
+    const sel = h('select', { class: 'select' }, free.map((r) => h('option', { value: r.id }, r.planning_date + ' · ' + r.destination_text + ' · ' + r.expedition_name + ' · ' + r.vehicle_type + (r.vehicle ? ' (saat ini cocok otomatis ke ' + r.vehicle.plate_no + ')' : ''))));
+    dialog({ title: 'Tautkan ' + v.plate_no + ' ke Rencana', body: h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } }, h('p', null, 'Pilih rencana untuk kendaraan ini. Satu rencana hanya untuk satu kendaraan.'), sel),
+      actions: [{ label: 'Batal' }, { label: 'Tautkan', kind: 'btn-primary', onClick: async () => {
+        try { await call('plan.link', { planId: sel.value, deliveryId: v.id, version: v.version }, { write: true }); toast('Kendaraan ditautkan ke rencana.'); load(); return true; } catch (e) { toast(e.message, 'err'); return false; }
+      } }] });
+  }
+  async function unlink(v) {
+    if (!(await confirmBox('Lepas tautan ' + v.plate_no + ' dari rencana ini?'))) return;
+    try { await call('plan.unlink', { deliveryId: v.id, version: v.version }, { write: true }); toast('Tautan dilepas.'); load(); } catch (e) { toast(e.message, 'err'); }
   }
   async function edit(r) {
-    if (!exps) exps = (await call('master.list', { type: 'expedition', active: true, all: true })).rows.map((e) => ({ value: e.id, label: e.canonical_name }));
+    if (!exps) {
+      const [e, c] = await Promise.all([call('master.list', { type: 'expedition', active: true, all: true }), call('master.list', { type: 'vehicle_capacity', active: true, all: true })]);
+      exps = e.rows; caps = c.rows;
+    }
     const f = buildForm([
-      { name: 'planning_date', label: 'Tanggal Pengiriman', type: 'date', required: true }, { name: 'expedition_id', label: 'Nama Ekspedisi', type: 'select', required: true, options: exps },
+      { name: 'planning_date', label: 'Tanggal Pengiriman', type: 'date', required: true },
       { name: 'destination_text', label: 'Tujuan', required: true, full: true, help: 'Beberapa tujuan dipisah tanda + untuk MULTI-DROP.' }, { name: 'vehicle_type', label: 'Tipe Kendaraan', required: true },
       { name: 'delivery_type', label: 'Jenis Pengiriman', type: 'select', options: [{ value: 'REGULER', label: 'REGULER' }, { value: 'MULTI-DROP', label: 'MULTI-DROP' }] },
-      { name: 'planned_qty', label: 'Jumlah Rencana', type: 'number' }, { name: 'planned_volume_m3', label: 'Volume Rencana (m³)', type: 'number' }, { name: 'notes', label: 'Catatan', type: 'textarea', full: true }
+      { name: 'planned_qty', label: 'Jumlah Rencana (barang)', type: 'number' }, { name: 'planned_volume_m3', label: 'Volume Rencana (m³)', type: 'number' }, { name: 'notes', label: 'Catatan', type: 'textarea', full: true }
     ], r || { planning_date: st.from });
+    // Nama Ekspedisi: combobox yang bisa dicari (nama baku + variasi penulisan dari Master)
+    const lid = 'exp-list-' + Date.now(), tid = 'vt-list-' + Date.now();
+    const cur = r ? exps.find((e) => e.id === r.expedition_id) : null;
+    const expIn = h('input', { class: 'input', list: lid, autocomplete: 'off', placeholder: 'Ketik untuk mencari ekspedisi…', value: cur ? cur.canonical_name : '' });
+    const expErr = h('small', { class: 'err', hidden: true });
+    const dl = h('datalist', { id: lid }, exps.map((e) => h('option', { value: e.canonical_name }, (e.name_variants || '').replace(/\|/g, ', '))));
+    const tl = h('datalist', { id: tid });
+    const findExp = (txt) => { const u = String(txt || '').trim().toUpperCase(); return exps.find((e) => e.canonical_name === u || String(e.name_variants || '').split('|').includes(u)); };
+    const syncTypes = () => { const e = findExp(expIn.value); fill(tl, (e ? caps.filter((c) => c.expedition_id === e.id) : []).map((c) => h('option', { value: c.vehicle_type }, c.capacity_m3 + ' m³'))); };
+    expIn.addEventListener('input', () => { expErr.hidden = true; syncTypes(); }); syncTypes();
+    const field = h('label', { class: 'field combo' }, h('span', null, 'Nama Ekspedisi ', h('em', { class: 'req' }, '*')), expIn, dl, expErr);
+    f.el.insertBefore(field, f.el.children[1] || null);
+    const vt = f.el.querySelector('[name=vehicle_type]'); if (vt) { vt.setAttribute('list', tid); f.el.append(tl); }
     dialog({ title: r ? 'Ubah Rencana' : 'Tambah Rencana', body: f.el, actions: [{ label: 'Batal' }, { label: 'Simpan', kind: 'btn-primary', onClick: async () => {
-      if (f.validateRequired()) return false;
-      try { await call('plan.save', Object.assign(f.get(), r ? { id: r.id, version: r.version } : {}), { write: true }); toast('Data berhasil disimpan.'); load(); return true; } catch (e) { if (!f.setErrors(e.fields)) toast(e.message, 'err'); return false; }
+      const ex = findExp(expIn.value);
+      const bad = f.validateRequired();
+      if (!ex) { expErr.textContent = expIn.value ? 'Ekspedisi tidak ada di Master Data. Pilih dari daftar (nama baru diajukan lewat Master Data / Pengajuan Perubahan).' : 'Silakan pilih Ekspedisi.'; expErr.hidden = false; return false; }
+      if (bad) return false;
+      try { await call('plan.save', Object.assign(f.get(), { expedition_id: ex.id }, r ? { id: r.id, version: r.version } : {}), { write: true }); toast('Data berhasil disimpan.'); load(); return true; } catch (e) { if (!f.setErrors(e.fields)) toast(e.message, 'err'); return false; }
     } }] });
   }
   load();

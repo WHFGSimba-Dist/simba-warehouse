@@ -38,6 +38,13 @@ function kpi(label, value, sub, ic, tone, href) {
 }
 const STATE_LBL = { LOADING: ['Loading', 'st-LOADING'], PAUSED: ['Pause', 'st-PAUSED'], ASSIGNED: ['Ditugaskan', 'st-ARRIVED'], IDLE: ['Tanpa tugas', 'st-REGISTERED'], OFF: ['Tidak login', 'st-REGISTERED'] };
 
+const QUICK = [
+  { label: 'Receiving', sub: 'Terima barang masuk', href: '#/receiving/baru', icon: 'receive', tone: 'blue', perm: ['receiving.write'] },
+  { label: 'Putaway', sub: 'Simpan barang ke Bin', href: '#/putaway', icon: 'putaway', tone: 'green', perm: ['putaway.write', 'receiving.view'] },
+  { label: 'Delivery Planning', sub: 'Rencana vs aktual', href: '#/planning', icon: 'calendar', tone: 'purple', perm: ['plan.view', 'plan.write'] },
+  { label: 'Delivery Monitoring', sub: 'Status armada', href: '#/monitoring', icon: 'truck', tone: 'red', perm: ['delivery.view'] }
+];
+
 function dashboard(ctx) {
   let date = todayWib(), range = 14;
   const box = h('div', null, h('div', { class: 'card' }, skeletonRows(6)));
@@ -51,11 +58,21 @@ function dashboard(ctx) {
   function setDate(d) { date = d; dateIn.value = d; qToday.classList.toggle('on', d === todayWib()); qYest.classList.toggle('on', d === daysAgo(1)); load(); }
   const rangeBtns = [7, 14, 30].map((n) => h('button', { class: 'chip-f' + (n === range ? ' on' : ''), type: 'button', onclick: () => { range = n; rangeBtns.forEach((b, i) => b.classList.toggle('on', [7, 14, 30][i] === n)); loadTrends(); } }, n + ' hari'));
   const rangeLbl = h('span', { class: 'muted', style: { fontSize: '12px' } });
+  const u = session.user() || {};
+  const hl = h('div', { class: 'hero-hl' });
+  const longDate = new Date(Date.now() + 7 * 3600e3).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const hero = h('section', { class: 'welcome' },
+    h('div', { class: 'w-t' },
+      h('h2', null, 'Halo, ' + String(u.full_name || 'Tim Gudang').split(' ')[0] + '! ', h('span', { class: 'wave', 'aria-hidden': 'true' }, '👋')),
+      h('p', null, 'Pantau aktivitas gudang dan distribusi SIMBA hari ini: barang masuk, antrean muat, sampai kendaraan keluar.'),
+      h('span', { class: 'w-date' }, icon('calendar'), longDate + ' (WIB)'), stamp, hl),
+    h('div', { class: 'w-scene', 'aria-hidden': 'true' },
+      h('img', { class: 'w-g', src: 'assets/illustrations/gudang.svg', alt: '' }), h('img', { class: 'w-k', src: 'assets/illustrations/kontainer.svg', alt: '' }),
+      h('img', { class: 'w-t1', src: 'assets/illustrations/truk.svg', alt: '' }), h('img', { class: 'w-f', src: 'assets/illustrations/forklift.svg', alt: '' })));
   ctx.el.append(
-    h('div', { class: 'card pad dash-hero' },
-      h('div', { class: 't' }, h('h2', null, 'All Warehouse Overview'), h('p', null, 'Monitoring operasional harian gudang SIMBA · Periode ', dateLbl, ' (WIB)'), stamp),
-      h('img', { class: 'dash-ill', src: 'assets/illustrations/gudang.svg', alt: '', 'aria-hidden': 'true' }),
-      h('div', { class: 'dash-links' }, h('a', { class: 'btn btn-outline', href: '#/receiving' }, icon('receive'), 'Inbound'), h('a', { class: 'btn btn-secondary', href: '#/monitoring' }, icon('truck'), 'Delivery Monitoring'))),
+    hero,
+    h('div', { class: 'qlinks' }, QUICK.filter((q) => q.perm.some((x) => session.can(x))).map((q) => h('a', { class: 'ql tone-' + q.tone, href: q.href },
+      h('span', { class: 'kx-i' }, icon(q.icon, null, { duo: true })), h('span', { class: 't' }, h('b', null, q.label), h('small', null, q.sub)), icon('chevronRight', 'ar')))),
     h('div', { class: 'card pad dash-period' }, icon('calendar'), h('span', { class: 'lbl' }, 'Tanggal:'), qToday, qYest, h('span', { class: 'sp' }), dateIn),
     box,
     h('div', { class: 'sec-t big' }, icon('chart'), 'Operation KPI Analytics', h('span', { class: 'sp' }), rangeLbl, h('div', { class: 'chips' }, rangeBtns)),
@@ -78,6 +95,8 @@ function dashboard(ctx) {
     let d;
     try { d = await call('dashboard.summary', { date }); } catch (e) { failBox(box, e); return; }
     fill(stamp, 'Diperbarui ' + fmtDateTime(d.serverNow).split(', ')[1]);
+    const hi = (n, txt, tone, href) => h('a', { class: 'hl tone-' + tone, href }, h('b', null, fmtNum(n)), h('span', null, txt));
+    fill(hl, d.isToday ? [hi(d.overview.waiting, 'kendaraan menunggu muat', 'yellow', '#/monitoring'), hi(d.overview.loading, 'sedang loading', 'orange', '#/loading'), hi(d.warehouse.receiving, 'Receiving hari ini', 'blue', '#/receiving')] : null);
     fill(dateLbl, fmtDate(d.date));
     const k = d.delivery.kpi, w = d.warehouse, o = d.overview;
     const mon = (s) => '#/monitoring?status=' + encodeURIComponent(s);

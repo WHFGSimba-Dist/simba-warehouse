@@ -31,7 +31,7 @@ export function render(ctx) {
   // --- panel internal
   const user1 = h('input', { id: 'username', autocomplete: 'username', placeholder: 'mis. rudi.hartono', required: true, maxlength: 64 });
   const pw1 = pwField('password', 'Password', 'Masukkan password', 'current-password');
-  const btn1 = h('button', { class: 'lg-btn2', type: 'submit' }, 'Masuk');
+  const btn1 = h('button', { class: 'lg-btn2 lg-btn-main', type: 'submit' }, 'Masuk'); // tombol utama: SIMBA Red (Master Prompt Final §5.3)
   const formInternal = h('form', { class: 'lg-form', novalidate: true }, h('label', null, 'Username', user1), pw1.el, btn1);
   formInternal.addEventListener('submit', (e) => { e.preventDefault(); passwordLogin(user1, pw1.input, btn1, 'internal'); });
 

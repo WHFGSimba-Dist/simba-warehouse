@@ -47,6 +47,8 @@ const P = {
   cube: 'M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10',
   calendar: 'M8 3v3M16 3v3M4 8h16M5 5h14v15H5z',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
+  phone: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2',
+  chat: 'M4 5h16v11H8l-4 4z',
   filter: 'M4 5h16l-6 8v6l-4-2v-4z'
 };
 

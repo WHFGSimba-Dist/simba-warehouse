@@ -5,14 +5,14 @@ import { call } from '../api.js';
 import { swr, session } from '../store.js';
 import { searchBox, pager } from '../ui/list.js';
 import { skeletonRows, emptyState, dialog, toast } from '../ui/feedback.js';
-import { statusPill, flagPill, timeline, actionsFor } from '../ops.js';
+import { statusPill, flagPill, timeline, actionsFor, driverContact } from '../ops.js';
 
 // Label tab & status Bahasa Indonesia (keputusan pengguna 16 Des 2026). Kode status di database/API tetap.
 export const ID_LBL = { REGISTERED: 'Terdaftar', 'WAITING VERIFICATION': 'Menunggu Verifikasi', ARRIVED: 'Sudah Tiba', 'READY PL': 'Ready PL', LOADING: 'Loading', 'LOADING COMPLETED': 'Loading Selesai', 'SPB ISSUED': 'SPB Terbit', RELEASED: 'Released', CANCELLED: 'Dibatalkan' };
 const TABS = [['', 'Semua'], ['REGISTERED'], ['WAITING VERIFICATION'], ['ARRIVED'], ['READY PL'], ['LOADING'], ['LOADING COMPLETED'], ['SPB ISSUED'], ['RELEASED'], ['flag:PENDING', 'Pending Loading'], ['CANCELLED']];
 const FLAGS = [['PAUSED', 'Pause'], ['MULTI-DROP', 'Multi-Drop'], ['NEEDS_REVIEW', 'Perlu Dicek']];
 const SORTS = [['status', 'Urut status (alur kerja)'], ['reg_desc', 'Registrasi Form terbaru'], ['reg_asc', 'Registrasi Form terlama'], ['plate', 'No. Polisi A–Z'], ['expedition', 'Ekspedisi A–Z'], ['volume', 'Volume terbesar']];
-const BULK = { verifyArrival: { status: 'WAITING VERIFICATION', label: 'Konfirmasi Tiba', perm: 'delivery.verify', to: 'Sudah Tiba' }, readyPl: { status: 'ARRIVED', label: 'Tandai Ready PL', perm: 'delivery.readyPl', to: 'Ready PL' } };
+const BULK = { verifyArrival: { status: 'WAITING VERIFICATION', label: 'Konfirmasi Tiba', perm: 'delivery.verify', to: 'Sudah Tiba' }, readyPl: { status: 'ARRIVED', label: 'Tandai Ready PL', perm: 'delivery.readyPl', to: 'Ready PL' }, setPending: { status: 'ARRIVED', label: 'Pending Loading', perm: 'delivery.pending', to: 'Pending Loading' } };
 const PAGE = 50;
 const todayWib = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
 const stPill = (s) => { const p = statusPill(s); p.textContent = ID_LBL[s] || s; p.title = s; return p; };
@@ -27,6 +27,7 @@ export function render(ctx) {
   if (ctx.params.id) return detail(ctx);
   const st = { status: ctx.query.status || '', flag: '', q: '', dateMode: 'aktif', from: todayWib(), to: todayWib(), expedition: '', destination: '', sort: 'status', page: 1 };
   const sel = new Map(); // id → kendaraan terpilih (aksi massal)
+  let flashId = '';
   const canBulk = Object.values(BULK).some((b) => session.can(b.perm));
   const tabsEl = h('div', { class: 'mtabs', role: 'tablist' });
   const flagsEl = h('div', { class: 'chips' });
@@ -77,25 +78,29 @@ export function render(ctx) {
     bulkBar.hidden = !sel.size;
     if (!sel.size) return;
     const btns = Object.entries(BULK).filter(([, b]) => session.can(b.perm)).map(([op, b]) => {
-      const n = [...sel.values()].filter((v) => v.status === b.status && !(op === 'readyPl' && v.pending)).length;
+      const n = [...sel.values()].filter((v) => v.status === b.status && !((op === 'readyPl' || op === 'setPending') && v.pending)).length;
       return h('button', { class: 'btn ' + (n ? 'btn-primary' : 'btn-outline'), type: 'button', disabled: !n, title: n ? '' : 'Tidak ada kendaraan terpilih berstatus ' + ID_LBL[b.status], onclick: () => bulk(op) }, icon('check'), b.label + ' (' + n + ')');
     });
     fill(bulkBar, h('b', null, sel.size + ' kendaraan dipilih'), h('span', { class: 'sp' }), btns, h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => { sel.clear(); drawTable(); } }, 'Batal pilih'));
   }
   function bulk(op) {
     const b = BULK[op], all = [...sel.values()];
-    const items = all.filter((v) => v.status === b.status && !(op === 'readyPl' && v.pending));
+    const items = all.filter((v) => v.status === b.status && !((op === 'readyPl' || op === 'setPending') && v.pending));
+    const reason = h('input', { class: 'input', maxlength: 300, placeholder: 'mis. Barang belum siap / menunggu dokumen' }), est = h('input', { class: 'input', type: 'date' });
     const skip = all.length - items.length;
     const chk = h('input', { type: 'checkbox' });
     const body = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
       h('p', null, h('b', null, items.length + ' kendaraan'), ' berstatus ', h('b', null, ID_LBL[b.status]), ' akan menjadi ', h('b', null, b.to), '. Setiap kendaraan divalidasi satu per satu dengan aturan yang sama seperti aksi tunggal.'),
       skip ? h('div', { class: 'note warn' }, icon('alert'), h('span', null, skip + ' kendaraan terpilih lainnya dilewati karena statusnya berbeda' + (op === 'readyPl' ? ' atau masih Pending' : '') + '.')) : null,
       h('div', { class: 'bulklist' }, items.map((v) => h('span', { class: 'plate' }, v.plate_no))),
-      op === 'verifyArrival' ? h('p', { class: 'muted', style: { fontSize: '13px' } }, 'Waktu kedatangan dicatat sekarang. Untuk waktu lain atau koreksi No. Polisi/driver, gunakan Konfirmasi Tiba per kendaraan.') : h('label', { class: 'check' }, chk, h('span', null, 'SAP Picking List sudah tersedia untuk semua kendaraan di atas')));
+      op === 'verifyArrival' ? h('p', { class: 'muted', style: { fontSize: '13px' } }, 'Waktu kedatangan dicatat sekarang. Untuk waktu lain atau koreksi No. Polisi/driver, gunakan Konfirmasi Tiba per kendaraan.')
+        : op === 'setPending' ? h('div', { class: 'form-grid' }, h('label', { class: 'field full' }, h('span', null, 'Alasan Pending (sama untuk semua) *'), reason), h('label', { class: 'field' }, h('span', null, 'Perkiraan Tanggal Muat'), est))
+        : h('label', { class: 'check' }, chk, h('span', null, 'SAP Picking List sudah tersedia untuk semua kendaraan di atas')));
     dialog({ title: b.label + ' — ' + items.length + ' kendaraan', body, actions: [{ label: 'Batal' }, { label: 'Proses ' + items.length + ' kendaraan', kind: 'btn-primary', onClick: async () => {
       if (op === 'readyPl' && !chk.checked) { toast('Centang konfirmasi SAP Picking List.', 'warn'); return false; }
+      if (op === 'setPending' && !reason.value.trim()) { toast('Alasan Pending wajib diisi.', 'warn'); reason.focus(); return false; }
       let r;
-      try { r = await call('delivery.bulk', { op, items: items.map((v) => ({ id: v.id, version: v.version })), plConfirmed: op === 'readyPl' ? true : undefined }, { write: true }); }
+      try { r = await call('delivery.bulk', { op, items: items.map((v) => ({ id: v.id, version: v.version })), plConfirmed: op === 'readyPl' ? true : undefined, reason: op === 'setPending' ? reason.value.trim() : undefined, estLoadDate: op === 'setPending' ? est.value || undefined : undefined }, { write: true }); }
       catch (e) { toast(e.message, 'err'); return false; }
       sel.clear(); reload();
       dialog({ title: 'Hasil ' + b.label, body: h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
@@ -105,8 +110,16 @@ export function render(ctx) {
     } }] });
   }
   // Menu aksi lain: popover posisi tetap di body agar tidak terpotong area gulir tabel
+  async function quickVerify(v, btn) {
+    btn.disabled = true; btn.textContent = 'Memproses…';
+    try {
+      await call('delivery.verifyArrival', { id: v.id, version: v.version, changes: {} }, { write: true }); // waktu tiba = jam server
+      toast(v.plate_no + ' dikonfirmasi tiba. Status: Sudah Tiba.');
+      flashId = v.id; load(true);
+    } catch (e) { toast(e.message, 'err'); btn.disabled = false; btn.textContent = 'Konfirmasi Tiba'; } // status lama tetap tampil bila gagal
+  }
   function moreMenu(v, acts) {
-    const items = [...acts.main.slice(1), ...acts.more];
+    const items = [...acts.main.slice(1), ...acts.more].filter(Boolean);
     const btn = h('button', { class: 'iconbtn sm', type: 'button', 'aria-label': 'Aksi lain untuk ' + v.plate_no, 'aria-haspopup': 'menu' }, icon('more'));
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -138,7 +151,10 @@ export function render(ctx) {
       const time = h('div', { class: 'c-time' }, h('small', null, 'Reg: ', h('span', { class: 'mono' }, tm(v.registered_at))), v.arrived_at ? h('small', null, 'Tiba: ', h('span', { class: 'mono' }, tm(v.arrived_at))) : null, v.loading_finished_at ? h('small', null, 'Selesai: ', h('span', { class: 'mono' }, tm(v.loading_finished_at))) : null);
       const chk = h('div', { class: 'c-chk' }, v.checker_name ? h('b', null, v.checker_name) : h('span', { class: 'muted' }, '—'), v.door_code ? h('small', null, v.door_code.replace('DOOR_', 'Pintu ')) : null, v.spb_number ? h('small', { class: 'mono' }, 'SPB ' + v.spb_number) : null);
       const stat = h('div', { class: 'c-st' }, stPill(v.status), v.pending ? h('span', { class: 'st st-PENDING', title: v.pending.reason }, 'Pending') : null, v.loading_activity === 'PAUSED' ? flagPill('PAUSED') : null);
-      const act = h('div', { class: 'c-act' }, acts.main[0] || h('a', { class: 'btn btn-outline', href: '#/monitoring/' + v.id }, 'Detail'), moreMenu(v, acts));
+      // Konfirmasi Tiba sekali klik (waktu tiba = sekarang); koreksi data tetap lewat menu ⋯ → Verifikasi Kedatangan
+      const quick = v.status === 'WAITING VERIFICATION' && session.can('delivery.verify') && !v.pending
+        ? h('button', { class: 'btn btn-primary', type: 'button', onclick: (e) => quickVerify(v, e.currentTarget) }, 'Konfirmasi Tiba') : null;
+      const act = h('div', { class: 'c-act' }, quick || acts.main[0] || h('a', { class: 'btn btn-outline', href: '#/monitoring/' + v.id }, 'Detail'), moreMenu(v, quick ? { main: [null, ...acts.main], more: acts.more } : acts));
       return [plate, exp, dest, vol, time, chk, stat, act];
     };
     const rows = data.rows.map((v) => ({ v, cells: cellsOf(v) }));
@@ -148,7 +164,7 @@ export function render(ctx) {
       h('div', { class: 'tscroll' }, h('table', { class: 'dtable mt' },
         h('colgroup', null, canBulk ? h('col', { style: { width: '36px' } }) : null, [1, 2, 3, 4, 5, 6, 7, 8].map((i) => h('col', { class: 'c' + i }))),
         h('thead', null, h('tr', null, canBulk ? h('th', { class: 'ck' }, allChk) : null, head.map((x, i) => h('th', { class: i === 7 ? 'act' : null }, x)))),
-        h('tbody', null, rows.map(({ v, cells }) => h('tr', { class: sel.has(v.id) ? 'sel' : null }, canBulk ? h('td', { class: 'ck' }, rowChk(v)) : null, cells.map((c, i) => h('td', { class: i === 7 ? 'act' : null }, c))))))),
+        h('tbody', null, rows.map(({ v, cells }) => h('tr', { class: (sel.has(v.id) ? 'sel ' : '') + (v.id === flashId ? 'flash' : '') }, canBulk ? h('td', { class: 'ck' }, rowChk(v)) : null, cells.map((c, i) => h('td', { class: i === 7 ? 'act' : null }, c))))))),
       h('div', { class: 'mcards' }, cardRows.map(({ v, cells }) => h('div', { class: 'mcard' + (sel.has(v.id) ? ' sel' : '') },
         h('div', { class: 'row1' }, canBulk ? rowChk(v) : null, cells[0], cells[6]), h('div', { class: 'meta' }, cells[1], cells[2]), h('div', { class: 'meta' }, cells[3], cells[4]), cells[7]))),
       pager({ page: data.page || st.page, pageSize: PAGE, total: data.total }, (pg) => { st.page = pg; load(true); }));
@@ -192,7 +208,7 @@ function detail(ctx) {
         h('div', { style: { display: 'flex', flexDirection: 'column', gap: '16px' } },
           h('div', { class: 'card pad' }, h('div', { class: 'sec-t' }, icon('truck'), 'Data Kendaraan'), dl([
             ['Ekspedisi', v.expedition_name], ['Tipe Kendaraan', v.vehicle_type], ['Nomor Polisi', h('span', { class: 'plate' }, v.plate_no)], ['Nama Pengemudi', v.driver_name],
-            ['Nomor Telepon Pengemudi', v.driver_phone ? h('a', { href: 'tel:' + v.driver_phone, class: 'mono' }, v.driver_phone) : '—'], ['Nomor Kontainer', v.container_no],
+            ['Nomor Telepon Pengemudi', driverContact(v.driver_phone, v.driver_name)], ['Nomor Kontainer', v.container_no],
             ['Jenis Pengiriman', v.delivery_type], ['Volume Aktual', v.volume_actual_m3 !== null ? fmtNum(v.volume_actual_m3) + ' m³' + (v.volume_corrected_m3 !== null ? ' (koreksi)' : '') : '—'],
             ['Tanggal Registrasi', fmtDateTime(v.registered_at)], ['Waktu Kedatangan Aktual', fmtDateTime(v.arrived_at)], ['Checker', v.checker_name], ['Pintu Loading', v.door_code ? v.door_code.replace('DOOR_', 'Pintu ') : ''],
             v.spb_number !== undefined ? ['SPB', v.spb_number ? h('b', { class: 'mono' }, v.spb_number) : '—'] : [undefined, undefined]
